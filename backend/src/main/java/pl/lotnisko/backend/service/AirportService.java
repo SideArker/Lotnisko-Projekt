@@ -2,8 +2,10 @@ package pl.lotnisko.backend.service;
 
 
 import org.springframework.stereotype.Service;
+import pl.lotnisko.backend.dto.AirportResponse;
 import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Airport;
+import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.repository.AirportRepository;
 
 @Service
@@ -15,11 +17,33 @@ public class AirportService {
         this.airportRepository = airportRepository;
     }
 
-    public Airport getAirportById(Integer id){
+    public AirportResponse getAirportById(Integer id){
         Airport airport = airportRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Airport not found: " + id));
 
-        return airport;
+        return toResponse(airport);
 
     }
+
+    private AirportResponse toResponse(Airport airport){
+        AirportResponse airportResponse = new AirportResponse();
+        Country country = airport.getCountry();
+
+
+        /* For now. Country validation later */
+        if (country != null) {
+            airportResponse.setCountryCode(country.getCountryCode());
+        }
+
+
+        airportResponse.setAirportId(airport.getAirportId());
+        airportResponse.setCity(airport.getCity());
+        airportResponse.setIataCode(airport.getIataCode());
+        airportResponse.setIcaoCode(airport.getIcaoCode());
+        airportResponse.setName(airport.getName());
+
+        return  airportResponse;
+
+    }
+
 }
