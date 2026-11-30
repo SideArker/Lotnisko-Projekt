@@ -8,6 +8,9 @@ import pl.lotnisko.backend.model.Airport;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.repository.AirportRepository;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Service
 public class AirportService {
 
@@ -17,7 +20,7 @@ public class AirportService {
         this.airportRepository = airportRepository;
     }
 
-    public AirportResponse getAirportById(Integer id){
+    public AirportResponse getAirportById(Integer id) {
         Airport airport = airportRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Airport not found: " + id));
 
@@ -25,7 +28,8 @@ public class AirportService {
 
     }
 
-    private AirportResponse toResponse(Airport airport){
+
+    private AirportResponse toResponse(Airport airport) {
         AirportResponse airportResponse = new AirportResponse();
         Country country = airport.getCountry();
 
@@ -42,8 +46,21 @@ public class AirportService {
         airportResponse.setIcaoCode(airport.getIcaoCode());
         airportResponse.setName(airport.getName());
 
-        return  airportResponse;
+        return airportResponse;
 
+    }
+
+
+    public List<AirportResponse> getAllAirports() {
+        List<AirportResponse> airportResponseList = new ArrayList<>();
+        for (Airport airport : airportRepository.findAll()) {
+
+            airportResponseList.add(toResponse(airport));
+
+        }
+
+
+        return airportResponseList;
     }
 
 }
