@@ -22,8 +22,8 @@ public class AirportController {
     }
 
     @GetMapping
-    public List<Airport> getAllAirports(){
-        return airportRepository.findAll();
+    public List<AirportResponse> getAllAirports(){
+        return airportService.getAllAirports();
     }
 
     @PostMapping
