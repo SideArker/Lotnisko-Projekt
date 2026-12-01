@@ -4,7 +4,7 @@ package pl.lotnisko.backend.controller;
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.repository.PassengerRepository;
-
+import jakarta.validation.Valid;
 import java.util.List;
 
 @RestController
@@ -24,7 +24,7 @@ public class PassengerController {
     }
 
     @PostMapping
-    public Passenger addPassenger(@RequestBody Passenger request){
+    public Passenger addPassenger(@Valid @RequestBody Passenger request){
         return passengerRepository.save(request);
     }
 
