@@ -3,7 +3,6 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Terminal;
-import pl.lotnisko.backend.repository.CountryRepository;
 import pl.lotnisko.backend.repository.TerminalRepository;
 
 import java.util.List;
