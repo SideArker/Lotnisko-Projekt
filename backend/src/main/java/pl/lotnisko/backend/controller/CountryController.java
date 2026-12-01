@@ -2,7 +2,7 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Country;
-import pl.lotnisko.backend.repository.CountrySqlRepository;
+import pl.lotnisko.backend.repository.CountryRepository;
 
 import java.util.List;
 
@@ -10,19 +10,19 @@ import java.util.List;
 @RequestMapping("/api/countries")
 public class CountryController {
 
-    private final CountrySqlRepository countrySqlRepository;
+    private final CountryRepository countryRepository;
 
-    public CountryController(CountrySqlRepository countrySqlRepository) {
-        this.countrySqlRepository = countrySqlRepository;
+    public CountryController(CountryRepository countryRepository) {
+        this.countryRepository = countryRepository;
     }
 
     @GetMapping
     public List<Country> getAllCountries() {
-        return countrySqlRepository.findAll();
+        return countryRepository.findAll();
     }
 
     @PostMapping
     public Country addCountry(@RequestBody Country request) {
-        return countrySqlRepository.save(request);
+        return countryRepository.save(request);
     }
 }

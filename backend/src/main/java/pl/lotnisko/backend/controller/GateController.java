@@ -2,7 +2,7 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Gate;
-import pl.lotnisko.backend.repository.GateSqlRepository;
+import pl.lotnisko.backend.repository.GateRepository;
 
 import java.util.List;
 
@@ -10,19 +10,19 @@ import java.util.List;
 @RequestMapping("/api/gates")
 public class GateController {
 
-    private final GateSqlRepository gateSqlRepository;
+    private final GateRepository gateRepository;
 
-    public GateController(GateSqlRepository gateSqlRepository) {
-        this.gateSqlRepository = gateSqlRepository;
+    public GateController(GateRepository gateRepository) {
+        this.gateRepository = gateRepository;
     }
 
     @GetMapping
     public List<Gate> getAllGates() {
-        return gateSqlRepository.findAll();
+        return gateRepository.findAll();
     }
 
     @PostMapping
     public Gate addGate(@RequestBody Gate request) {
-        return gateSqlRepository.save(request);
+        return gateRepository.save(request);
     }
 }
