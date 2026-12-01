@@ -3,10 +3,12 @@ package pl.lotnisko.backend.service;
 
 import org.springframework.stereotype.Service;
 import pl.lotnisko.backend.dto.AirportResponse;
+import pl.lotnisko.backend.dto.CreateAirportRequest;
 import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Airport;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.repository.AirportRepository;
+import pl.lotnisko.backend.repository.CountryRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,9 +17,11 @@ import java.util.List;
 public class AirportService {
 
     private final AirportRepository airportRepository;
+    private final CountryRepository countryRepository;
 
-    public AirportService(AirportRepository airportRepository) {
+    public AirportService(AirportRepository airportRepository, CountryRepository countryRepository) {
         this.airportRepository = airportRepository;
+        this.countryRepository = countryRepository;
     }
 
     public AirportResponse getAirportById(Integer id) {
@@ -54,13 +58,25 @@ public class AirportService {
     public List<AirportResponse> getAllAirports() {
         List<AirportResponse> airportResponseList = new ArrayList<>();
         for (Airport airport : airportRepository.findAll()) {
-
             airportResponseList.add(toResponse(airport));
-
         }
 
-
         return airportResponseList;
+    }
+
+    public Airport createAirport(CreateAirportRequest request) {
+        Airport airport = new Airport();
+        Country country = countryRepository.findById(request.getCountryCode()).orElseThrow(() -> new ResourceNotFoundException("Country not found: " + request.getCountryCode()));
+
+        airport.setName(request.getName());
+        airport.setCity(request.getCity());
+        airport.setCountry(country);
+        airport.setIataCode(request.getIataCode());
+        airport.setIcaoCode(request.getIcaoCode());
+
+        return airportRepository.save(airport);
+
+
     }
 
 }
