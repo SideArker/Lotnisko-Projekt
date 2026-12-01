@@ -13,11 +13,11 @@ import java.sql.Statement;
 import java.util.List;
 
 @Repository
-public class AirportSqlRepository {
+public class AirportRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public AirportSqlRepository(JdbcTemplate jdbcTemplate) {
+    public AirportRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

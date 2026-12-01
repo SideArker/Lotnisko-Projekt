@@ -11,11 +11,11 @@ import java.sql.Statement;
 import java.util.List;
 
 @Repository
-public class TerminalSqlRepository {
+public class TerminalRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public TerminalSqlRepository(JdbcTemplate jdbcTemplate) {
+    public TerminalRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

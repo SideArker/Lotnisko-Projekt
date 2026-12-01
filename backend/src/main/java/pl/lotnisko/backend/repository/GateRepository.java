@@ -13,11 +13,11 @@ import java.sql.Statement;
 import java.util.List;
 
 @Repository
-public class GateSqlRepository {
+public class GateRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public GateSqlRepository(JdbcTemplate jdbcTemplate) {
+    public GateRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 

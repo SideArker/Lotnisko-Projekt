@@ -7,11 +7,11 @@ import pl.lotnisko.backend.model.Country;
 import java.util.List;
 
 @Repository
-public class CountrySqlRepository {
+public class CountryRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public CountrySqlRepository(JdbcTemplate jdbcTemplate) {
+    public CountryRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
