@@ -1,0 +1,45 @@
+.app-shell {
+  min-height: 100vh;
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+
+.main-content {
+  padding-bottom: 32px;
+}
+
+.role-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tickets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.ticket__main {
+  flex: 1;
+}
+
+.ticket__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.ticket__route {
+  font-size: 24px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.ticket__flight {
+  color: var(--text-secondary);
+}

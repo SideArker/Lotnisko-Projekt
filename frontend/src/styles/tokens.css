@@ -1,0 +1,21 @@
+:root {
+  --bg-page: #f3f5f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f9fafb;
+  --border-color: #dce1e6;
+  --text-primary: #17212c;
+  --text-secondary: #586977;
+  --accent: #a74416;
+  --accent-text: #ffffff;
+}
+
+[data-mantine-color-scheme="dark"] {
+  --bg-page: #11161c;
+  --bg-surface: #191f26;
+  --bg-subtle: #151b21;
+  --border-color: #303b45;
+  --text-primary: #e9eef2;
+  --text-secondary: #bac5ce;
+  --accent: #ef9a6d;
+  --accent-text: #11161c;
+}

@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KRK Portal — Przygotowanie podróży i operacje lotniskowe</title>
+  <!-- Wczesna inicjalizacja motywu przed załadowaniem stylów w celu uniknięcia błysku -->
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var urlTheme = params.get('theme');
+        var saved = localStorage.getItem('mantine-color-scheme-value');
+        var theme = (urlTheme === 'dark' || urlTheme === 'light') ? urlTheme : (saved === 'dark' ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS — KRK PORTAL (/unslop)
+       ========================================================================== */
+    :root,
+    [data-theme="light"] {
+      --bg: #F3F5F7;
+      --card: #FFFFFF;
+      --sidebar: #F9FAFB;
+      --active: #EDF0F3;
+      --border: #DCE1E6;
+      --text: #17212C;
+      --muted: #586977;
+      --accent: #A74416;
+      --primary-bg: #17212C;
+      --primary-text: #FFFFFF;
+      --hover-row: #F8FAFC;
+      --input-bg: #FFFFFF;
+
+      /* Statusy semantyczne */
+      --status-ok-bg: #ECFDF5;
+      --status-ok-text: #065F46;
+      --status-ok-dot: #059669;
+
+      --status-warn-bg: #FFFBEB;
+      --status-warn-text: #92400E;
+      --status-warn-dot: #D97706;
+
+      --status-info-bg: #EFF6FF;
+      --status-info-text: #1E40AF;
+      --status-info-dot: #2563EB;
+
+      --status-danger-bg: #FEF2F2;
+      --status-danger-text: #991B1B;
+      --status-danger-dot: #DC2626;
+
+      --status-neutral-bg: #F1F5F9;
+      --status-neutral-text: #334155;
+      --status-neutral-dot: #64748B;
+    }
+
+    [data-theme="dark"] {
+      --bg: #11161C;
+      --card: #191F26;
+      --sidebar: #151B21;
+      --active: #222B34;
+      --border: #303B45;
+      --text: #E9EEF2;
+      --muted: #BAC5CE;
+      --accent: #EF9A6D;
+      --primary-bg: #E9EEF2;
+      --primary-text: #11161C;
+      --hover-row: #1E252D;
+      --input-bg: #151B21;
+
+      /* Statusy semantyczne Dark Mode */
+      --status-ok-bg: rgba(16, 185, 129, 0.14);
+      --status-ok-text: #6EE7B7;
+      --status-ok-dot: #34D399;
+
+      --status-warn-bg: rgba(245, 158, 11, 0.14);
+      --status-warn-text: #FCD34D;
+      --status-warn-dot: #FBBF24;
+
+      --status-info-bg: rgba(59, 130, 246, 0.14);
+      --status-info-text: #93C5FD;
+      --status-info-dot: #60A5FA;
+
+      --status-danger-bg: rgba(239, 68, 68, 0.14);
+      --status-danger-text: #FCA5A5;
+      --status-danger-dot: #F87171;
+
+      --status-neutral-bg: rgba(148, 163, 184, 0.14);
+      --status-neutral-text: #CBD5E1;
+      --status-neutral-dot: #94A3B8;
+    }
+
+    /* Reset i typografia systemowa */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+      font-weight: 400;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Respektowanie prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    /* Klasy pomocnicze oparte na tokenach */
+    .surface-bg { background-color: var(--bg); }
+    .surface-card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+    }
+    .surface-sidebar {
+      background-color: var(--sidebar);
+      border-color: var(--border);
+    }
+    .border-token { border-color: var(--border); }
+    .text-main { color: var(--text); }
+    .text-muted { color: var(--muted); }
+    .text-accent { color: var(--accent); }
+    .bg-accent { background-color: var(--accent); }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Focus outline dla dostępności z klawiatury */
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Przyciski */
+    .btn-primary {
+      background-color: var(--primary-bg);
+      color: var(--primary-text);
+      border: 1px solid var(--primary-bg);
+      font-weight: 500;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 36px;
+    }
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background-color: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 500;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 36px;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--active);
+    }
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger-text);
+      border: 1px solid var(--status-danger-dot);
+      font-weight: 500;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+    }
+    .btn-danger:hover:not(:disabled) {
+      opacity: 0.85;
+    }
+
+    /* Przyciski ikonowe w tabelach (36px desktop, 40px mobile) */
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--card);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    @media (min-width: 768px) {
+      .icon-btn {
+        width: 36px;
+        height: 36px;
+      }
+    }
+    .icon-btn:hover:not(:disabled) {
+      background-color: var(--active);
+    }
+    .icon-btn.danger {
+      color: var(--status-danger-text);
+    }
+    .icon-btn.danger:hover:not(:disabled) {
+      background-color: var(--status-danger-bg);
+    }
+
+    /* Pola formularzy */
+    .field-input {
+      background-color: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      min-height: 36px;
+      width: 100%;
+    }
+    .field-input::placeholder {
+      color: var(--muted);
+    }
+
+    /* Tabele */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--card);
+    }
+    .krk-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .krk-table th {
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background-color: var(--sidebar);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .krk-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .krk-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .krk-table tbody tr:hover {
+      background-color: var(--hover-row);
+    }
+
+    /* Status Badge (11px, dot + opis tekstowy) */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .tone-ok { background-color: var(--status-ok-bg); color: var(--status-ok-text); }
+    .tone-ok .status-dot { background-color: var(--status-ok-dot); }
+
+    .tone-warn { background-color: var(--status-warn-bg); color: var(--status-warn-text); }
+    .tone-warn .status-dot { background-color: var(--status-warn-dot); }
+
+    .tone-info { background-color: var(--status-info-bg); color: var(--status-info-text); }
+    .tone-info .status-dot { background-color: var(--status-info-dot); }
+
+    .tone-danger { background-color: var(--status-danger-bg); color: var(--status-danger-text); }
+    .tone-danger .status-dot { background-color: var(--status-danger-dot); }
+
+    .tone-neutral { background-color: var(--status-neutral-bg); color: var(--status-neutral-text); }
+    .tone-neutral .status-dot { background-color: var(--status-neutral-dot); }
+
+    /* ==========================================================================
+       DETAL: KARTA W FORMIE BILETU PODRÓŻNEGO (Boarding Pass)
+       Główna część + boczny odcinek + perforacja i wycięcia
+       ========================================================================== */
+    .ticket-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    @media (min-width: 768px) {
+      .ticket-card {
+        flex-direction: row;
+      }
+    }
+
+    .ticket-main {
+      flex: 1;
+      padding: 24px;
+      position: relative;
+    }
+
+    .ticket-stub {
+      padding: 24px;
+      background-color: var(--sidebar);
+      border-top: 1px dashed var(--border);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    @media (min-width: 768px) {
+      .ticket-stub {
+        width: 236px;
+        flex-shrink: 0;
+        border-top: none;
+        border-left: 1px dashed var(--border);
+      }
+    }
+
+    /* Wycięcia na linii perforacji */
+    .ticket-notch-a,
+    .ticket-notch-b {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      z-index: 2;
+    }
+    /* Mobile: wycięcia po lewej i prawej stronie poziomej perforacji */
+    .ticket-notch-a {
+      top: -9px;
+      left: -9px;
+    }
+    .ticket-notch-b {
+      top: -9px;
+      right: -9px;
+    }
+    /* Desktop: wycięcia na górze i dole pionowej perforacji */
+    @media (min-width: 768px) {
+      .ticket-notch-a {
+        top: -9px;
+        left: -9px;
+        right: auto;
+      }
+      .ticket-notch-b {
+        bottom: -9px;
+        left: -9px;
+        top: auto;
+        right: auto;
+      }
+    }
+
+    /* Nawigacja w sidebarze (36px wysokości, 4px przerwy) */
+    .nav-item {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+    }
+    .nav-item:hover {
+      background-color: var(--active);
+    }
+    .nav-item.active {
+      background-color: var(--active);
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <!-- Główny kontener aplikacji -->
+  <div id="app"></div>
+
+  <script>
+    /* ==========================================================================
+       IKONY SVG (Styl Lucide: 16–18px, stroke-width 1.5, bez ozdobnych emoji)
+       ========================================================================== */
+    const Icons = {
+      plane: (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>`,
+      ticket: (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>`,
+      layout: (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
+      building: (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>`,
+      sun: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`,
+      moon: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+      search: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+      plus: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+      edit: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+      trash: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+      menu: (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`,
+      close: (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+      arrowRight: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`,
+      check: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+      user: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      globe: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`,
+      luggage: (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h0a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h0"/><path d="M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14"/><path d="M10 20h4"/><circle cx="16" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg>`
+    };
+
+    /* ==========================================================================
+       DANE STARTOWE (Wspólna data 26.11.2026 zgodnie z design-info.md)
+       ========================================================================== */
+    const INITIAL_FLIGHTS = [
+      { id: 'f1', code: 'BA 873', airline: 'British Airways', origin: 'KRK', destination: 'Londyn Heathrow (LHR)', time: '08:40', date: '26.11.2026', terminal: 'T1', gate: 'A04', status: 'boarding', price: 640, seatsLeft: 14 },
+      { id: 'f2', code: 'LO 3902', airline: 'PLL LOT', origin: 'KRK', destination: 'Warszawa (WAW)', time: '10:15', date: '26.11.2026', terminal: 'T1', gate: 'B02', status: 'on_time', price: 320, seatsLeft: 28 },
+      { id: 'f3', code: 'LH 1365', airline: 'Lufthansa', origin: 'KRK', destination: 'Frankfurt (FRA)', time: '11:30', date: '26.11.2026', terminal: 'T1', gate: 'A07', status: 'delayed', price: 580, seatsLeft: 9 },
+      { id: 'f4', code: 'FR 2432', airline: 'Ryanair', origin: 'KRK', destination: 'Dublin (DUB)', time: '13:05', date: '26.11.2026', terminal: 'T1', gate: 'B05', status: 'on_time', price: 290, seatsLeft: 32 },
+      { id: 'f5', code: 'KL 1996', airline: 'KLM', origin: 'KRK', destination: 'Amsterdam (AMS)', time: '14:50', date: '26.11.2026', terminal: 'T1', gate: 'A02', status: 'on_time', price: 510, seatsLeft: 19 },
+      { id: 'f6', code: 'LX 1371', airline: 'SWISS', origin: 'KRK', destination: 'Zurych (ZRH)', time: '16:20', date: '26.11.2026', terminal: 'T1', gate: '—', status: 'scheduled', price: 610, seatsLeft: 22 },
+      { id: 'f7', code: 'W6 5011', airline: 'Wizz Air', origin: 'KRK', destination: 'Rzym Fiumicino (FCO)', time: '18:10', date: '26.11.2026', terminal: 'T1', gate: 'B08', status: 'cancelled', price: 240, seatsLeft: 0 }
+    ];
+
+    const INITIAL_TICKETS = [
+      {
+        id: 't-101',
+        bookingRef: 'KRK-8492',
+        flightId: 'f1',
+        flightCode: 'BA 873',
+        origin: 'KRK',
+        destination: 'Londyn Heathrow (LHR)',
+        date: '26.11.2026',
+        time: '08:40',
+        passengerName: 'Jan Kowalski',
+        seat: '12A',
+        cabinClass: 'Economy Plus',
+        gate: 'A04',
+        terminal: 'T1',
+        status: 'booked',
+        baggage: '1x bagaż podręczny (8 kg) + 1x rejestrowany (23 kg)'
+      },
+      {
+        id: 't-102',
+        bookingRef: 'KRK-5120',
+        flightId: 'f4',
+        flightCode: 'FR 2432',
+        origin: 'KRK',
+        destination: 'Dublin (DUB)',
+        date: '26.11.2026',
+        time: '13:05',
+        passengerName: 'Jan Kowalski',
+        seat: '04F',
+        cabinClass: 'Standard',
+        gate: 'B05',
+        terminal: 'T1',
+        status: 'checked_in',
+        baggage: '1x bagaż podręczny (10 kg)'
+      }
+    ];
+
+    const INITIAL_GATES = [
+      { id: 'g1', code: 'A02', terminal: 'T1 (Non-Schengen)', status: 'available', assignedFlight: 'KL 1996', nextSlot: '14:50' },
+      { id: 'g2', code: 'A04', terminal: 'T1 (Non-Schengen)', status: 'occupied', assignedFlight: 'BA 873', nextSlot: '08:40' },
+      { id: 'g3', code: 'A07', terminal: 'T1 (Non-Schengen)', status: 'occupied', assignedFlight: 'LH 1365', nextSlot: '11:30' },
+      { id: 'g4', code: 'B02', terminal: 'T1 (Schengen)', status: 'available', assignedFlight: 'LO 3902', nextSlot: '10:15' },
+      { id: 'g5', code: 'B05', terminal: 'T1 (Schengen)', status: 'available', assignedFlight: 'FR 2432', nextSlot: '13:05' },
+      { id: 'g6', code: 'B08', terminal: 'T1 (Schengen)', status: 'maintenance', assignedFlight: '—', nextSlot: 'Serwis techniczny' }
+    ];
+
+    const INITIAL_LOUNGES = [
+      { id: 'l1', name: 'Business Lounge Schengen', terminal: 'T1 Poziom +1', capacity: 60, currentGuests: 38, status: 'open' },
+      { id: 'l2', name: 'Business Lounge Non-Schengen', terminal: 'T1 Strefa A', capacity: 45, currentGuests: 29, status: 'open' }
+    ];
+
+    /* ==========================================================================
+       ZARZĄDZANIE STANEM APLIKACJI (sessionStorage + localStorage dla motywu)
+       ========================================================================== */
+    function loadSessionState() {
+      try {
+        const raw = sessionStorage.getItem('krk_portal_state_v1');
+        if (raw) {
+          return JSON.parse(raw);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    const savedSession = loadSessionState();
+
+    const state = {
+      theme: document.documentElement.getAttribute('data-theme') || 'light',
+      role: savedSession?.role || 'public', // 'public' | 'passenger' | 'employee' | 'admin'
+      route: savedSession?.route || '/',     // '/' | '/app' | '/app/flights' | '/app/tickets' | '/app/operations/infrastructure'
+      mobileDrawerOpen: false,
+
+      // Dane domenowe
+      flights: savedSession?.flights || INITIAL_FLIGHTS,
+      tickets: savedSession?.tickets || INITIAL_TICKETS,
+      gates: savedSession?.gates || INITIAL_GATES,
+      lounges: savedSession?.lounges || INITIAL_LOUNGES,
+
+      // Filtry
+      publicSearch: '',
+      publicStatusFilter: 'all',
+      flightsSearch: '',
+      flightsStatusFilter: 'all',
+
+      // Modale i dialogi
+      bookingModalFlightId: null,
+      bookingClass: 'Economy',
+      bookingSeat: '14C',
+
+      checkinModalTicketId: null,
+      checkinStep: 1,
+      checkinDataConfirmed: false,
+      checkinBaggageConfirmed: false,
+
+      flightEditorModal: null, // null | { mode: 'add' | 'edit', flight: {...} }
+      deleteConfirmFlightId: null,
+      toastMessage: null
+    };
+
+    function persistSession() {
+      try {
+        sessionStorage.setItem('krk_portal_state_v1', JSON.stringify({
+          role: state.role,
+          route: state.route,
+          flights: state.flights,
+          tickets: state.tickets,
+          gates: state.gates,
+          lounges: state.lounges
+        }));
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      state.toastMessage = msg;
+      render();
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        state.toastMessage = null;
+        render();
+      }, 3600);
+    }
+
+    /* ==========================================================================
+       POMOCNICY SEMANTYCZNI (Status.tsx / data.ts)
+       ========================================================================== */
+    function renderFlightStatus(status) {
+      const map = {
+        boarding: { label: 'Boarding', tone: 'tone-info' },
+        on_time: { label: 'Planowo', tone: 'tone-ok' },
+        scheduled: { label: 'Oczekuje', tone: 'tone-neutral' },
+        delayed: { label: 'Opóźniony', tone: 'tone-warn' },
+        cancelled: { label: 'Odwołany', tone: 'tone-danger' },
+        departed: { label: 'Wystartował', tone: 'tone-neutral' }
+      };
+      const item = map[status] || { label: status, tone: 'tone-neutral' };
+      return `<span class="status-badge ${item.tone}"><span class="status-dot"></span>${item.label}</span>`;
+    }
+
+    function renderTicketStatus(status) {
+      const map = {
+        booked: { label: 'Zarezerwowany (booked)', tone: 'tone-warn' },
+        checked_in: { label: 'Odprawiony (checked_in)', tone: 'tone-ok' },
+        boarded: { label: 'Na pokładzie (boarded)', tone: 'tone-info' },
+        cancelled: { label: 'Anulowany', tone: 'tone-danger' }
+      };
+      const item = map[status] || { label: status, tone: 'tone-neutral' };
+      return `<span class="status-badge ${item.tone}"><span class="status-dot"></span>${item.label}</span>`;
+    }
+
+    function renderGateStatus(status) {
+      const map = {
+        available: { label: 'Wolna', tone: 'tone-ok' },
+        occupied: { label: 'Zajęta', tone: 'tone-info' },
+        maintenance: { label: 'Nieczynna / Serwis', tone: 'tone-danger' }
+      };
+      const item = map[status] || { label: status, tone: 'tone-neutral' };
+      return `<span class="status-badge ${item.tone}"><span class="status-dot"></span>${item.label}</span>`;
+    }
+
+    function getRoleLabel(role) {
+      const labels = {
+        public: 'Publiczny',
+        passenger: 'Pasażer',
+        employee: 'Pracownik',
+        admin: 'Administrator'
+      };
+      return labels[role] || 'Publiczny';
+    }
+
+    function getRoleUser(role) {
+      const users = {
+        passenger: { name: 'Jan Kowalski', meta: 'Konto pasażera · Karta Frequent Flyer' },
+        employee: { name: 'Marek Nowak', meta: 'Koordynator Operacji Naziemnych' },
+        admin: { name: 'Anna Zielińska', meta: 'Administrator Systemu KRK' }
+      };
+      return users[role] || { name: 'Gość', meta: 'Widok publiczny' };
+    }
+
+    /* ==========================================================================
+       AKCJE I NAWIGACJA
+       ========================================================================== */
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      try {
+        localStorage.setItem('mantine-color-scheme-value', state.theme);
+      } catch (e) {}
+      render();
+    }
+
+    function switchRole(newRole) {
+      state.role = newRole;
+      state.mobileDrawerOpen = false;
+      if (newRole === 'public') {
+        state.route = '/';
+      } else {
+        // Zachowaj /app/flights jeśli jesteśmy na lotach, w przeciwnym razie przejdź do /app
+        if (state.route !== '/app/flights') {
+          state.route = '/app';
+        }
+      }
+      persistSession();
+      render();
+    }
+
+    function navigate(newRoute) {
+      state.route = newRoute;
+      state.mobileDrawerOpen = false;
+      persistSession();
+      render();
+    }
+
+    /* ==========================================================================
+       KOMPONENTY WSPÓLNE (Logo, Przełącznik Ról, Motyw)
+       ========================================================================== */
+    function renderBrandLogo() {
+      return `
+        <button type="button" onclick="navigate('${state.role === 'public' ? '/' : '/app'}')" class="inline-flex items-center gap-2.5 text-left bg-transparent border-0 p-0 cursor-pointer text-main">
+          <span style="width:28px;height:28px;background-color:var(--primary-bg);color:var(--primary-text);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;">K</span>
+          <span style="font-weight:600;font-size:16px;letter-spacing:-0.01em;">KRK Portal</span>
+        </button>
+      `;
+    }
+
+    function renderRoleSwitcher(compact = false) {
+      const roles = [
+        { id: 'public', label: 'Publiczny' },
+        { id: 'passenger', label: 'Pasażer' },
+        { id: 'employee', label: 'Pracownik' },
+        { id: 'admin', label: 'Administrator' }
+      ];
+      return `
+        <div class="inline-flex items-center gap-1.5">
+          ${!compact ? `<span class="text-muted hidden sm:inline" style="font-size:12px;">Rola podglądu:</span>` : ''}
+          <select aria-label="Wybór roli podglądu" onchange="switchRole(this.value)" class="field-input" style="width:auto;padding:4px 10px;font-size:13px;min-height:36px;">
+            ${roles.map(r => `<option value="${r.id}" ${state.role === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
+          </select>
+        </div>
+      `;
+    }
+
+    function renderThemeButton() {
+      const isDark = state.theme === 'dark';
+      return `
+        <button type="button" onclick="toggleTheme()" class="btn-secondary" aria-label="Przełącz motyw jasny lub ciemny" title="${isDark ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw'}" style="padding:0 12px;">
+          ${isDark ? Icons.sun(16) : Icons.moon(16)}
+          <span class="hidden sm:inline" style="font-size:13px;">${isDark ? 'Jasny' : 'Ciemny'}</span>
+        </button>
+      `;
+    }
+
+    /* ==========================================================================
+       WIDOK 1: PUBLICZNY (/) — Kontener 1280px, Hero max 52px, Tablica Odlotów
+       ========================================================================== */
+    function renderPublicView() {
+      const query = state.publicSearch.trim().toLowerCase();
+      const filteredFlights = state.flights.filter(f => {
+        const matchesQuery = !query ||
+          f.code.toLowerCase().includes(query) ||
+          f.destination.toLowerCase().includes(query) ||
+          f.airline.toLowerCase().includes(query);
+        const matchesStatus = state.publicStatusFilter === 'all' || f.status === state.publicStatusFilter;
+        return matchesQuery && matchesStatus;
+      });
+
+      return `
+        <div class="min-h-screen flex flex-col surface-bg">
+          <!-- Header publiczny (kontener 1280px, padding 32px desktop / 20px mobile) -->
+          <header style="border-bottom:1px solid var(--border);background-color:var(--card);">
+            <div style="max-width:1280px;margin:0 auto;" class="px-5 md:px-8 h-16 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                ${renderBrandLogo()}
+                <span class="hidden md:inline-block text-muted" style="font-size:12px;border-left:1px solid var(--border);padding-left:12px;">
+                  Międzynarodowy Port Lotniczy Kraków-Balice
+                </span>
+              </div>
+              <div class="flex items-center gap-2 sm:gap-3">
+                ${renderRoleSwitcher(false)}
+                ${renderThemeButton()}
+              </div>
+            </div>
+          </header>
+
+          <!-- Główna treść publiczna -->
+          <main style="max-width:1280px;width:100%;margin:0 auto;" class="px-5 md:px-8 py-8 md:py-12 flex-1">
+            <!-- Hero Section (do 52px, rzeczowy, bez zdjęć i gradientów) -->
+            <section class="mb-10">
+              <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8" style="border-bottom:1px solid var(--border);">
+                <div style="max-width:720px;">
+                  <div class="inline-flex items-center gap-2 mb-3" style="font-size:12px;color:var(--accent);font-weight:500;">
+                    <span style="width:8px;height:8px;border-radius:9999px;background-color:var(--accent);"></span>
+                    OPERACJE LOTNISKOWE · 26.11.2026
+                  </div>
+                  <h1 style="font-size:clamp(30px, 5vw, 52px);line-height:1.12;font-weight:500;letter-spacing:-0.02em;margin:0 0 14px 0;">
+                    Tablica odlotów i przygotowanie podróży
+                  </h1>
+                  <p class="text-muted" style="font-size:16px;margin:0;">
+                    Aktualne statusy rejsów, przydziały bramek oraz odprawa pasażerska w jednym spójnym systemie operacyjnym portu KRK.
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <button type="button" onclick="switchRole('passenger')" class="btn-primary">
+                    ${Icons.ticket(16)}
+                    <span>Panel pasażera (Demo)</span>
+                  </button>
+                  <button type="button" onclick="switchRole('employee')" class="btn-secondary">
+                    <span>Widok operacyjny</span>
+                    ${Icons.arrowRight(16)}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Filtry tablicy publicznej -->
+            <section aria-labelledby="board-heading">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                <div>
+                  <h2 id="board-heading" style="font-size:20px;font-weight:500;margin:0;">Odloty — Terminal T1</h2>
+                  <p class="text-muted" style="font-size:12px;margin:2px 0 0 0;">Wyświetlono <span class="tabular-nums font-medium text-main">${filteredFlights.length}</span> z <span class="tabular-nums">${state.flights.length}</span> zaplanowanych połączeń</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div class="relative" style="min-width:260px;">
+                    <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;">
+                      ${Icons.search(16)}
+                    </span>
+                    <input
+                      type="text"
+                      value="${escapeHtml(state.publicSearch)}"
+                      oninput="state.publicSearch = this.value; render();"
+                      placeholder="Szukaj numeru lotu, miasta, linii..."
+                      aria-label="Szukaj lotu"
+                      class="field-input"
+                      style="padding-left:34px;"
+                    />
+                  </div>
+                  <select
+                    aria-label="Filtruj według statusu"
+                    onchange="state.publicStatusFilter = this.value; render();"
+                    class="field-input"
+                    style="min-width:170px;"
+                  >
+                    <option value="all" ${state.publicStatusFilter === 'all' ? 'selected' : ''}>Wszystkie statusy</option>
+                    <option value="boarding" ${state.publicStatusFilter === 'boarding' ? 'selected' : ''}>Boarding</option>
+                    <option value="on_time" ${state.publicStatusFilter === 'on_time' ? 'selected' : ''}>Planowo</option>
+                    <option value="delayed" ${state.publicStatusFilter === 'delayed' ? 'selected' : ''}>Opóźniony</option>
+                    <option value="scheduled" ${state.publicStatusFilter === 'scheduled' ? 'selected' : ''}>Oczekuje</option>
+                    <option value="cancelled" ${state.publicStatusFilter === 'cancelled' ? 'selected' : ''}>Odwołany</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Publiczna tablica odlotów -->
+              <div class="table-scroll">
+                <table class="krk-table">
+                  <thead>
+                    <tr>
+                      <th>Godzina</th>
+                      <th>Nr rejsu</th>
+                      <th>Kierunek</th>
+                      <th>Przewoźnik</th>
+                      <th>Terminal</th>
+                      <th>Bramka</th>
+                      <th>Status</th>
+                      <th style="text-align:right;">Akcja</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filteredFlights.length === 0 ? `
+                      <tr>
+                        <td colspan="8" class="text-muted" style="text-align:center;padding:32px;">
+                          Brak połączeń spełniających kryteria wyszukiwania.
+                        </td>
+                      </tr>
+                    ` : filteredFlights.map(f => `
+                      <tr>
+                        <td class="tabular-nums" style="font-weight:500;">${f.time}</td>
+                        <td class="tabular-nums" style="font-weight:500;">${f.code}</td>
+                        <td>${f.destination}</td>
+                        <td class="text-muted">${f.airline}</td>
+                        <td class="tabular-nums">${f.terminal}</td>
+                        <td class="tabular-nums" style="font-weight:500;">${f.gate}</td>
+                        <td>${renderFlightStatus(f.status)}</td>
+                        <td style="text-align:right;">
+                          ${f.status !== 'cancelled' ? `
+                            <button type="button" onclick="startPublicBooking('${f.id}')" class="btn-secondary" style="padding:4px 10px;font-size:13px;">
+                              Rezerwuj
+                            </button>
+                          ` : `<span class="text-muted" style="font-size:12px;">Niedostępny</span>`}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </main>
+
+          <!-- Stopka informacyjna -->
+          <footer style="border-top:1px solid var(--border);background-color:var(--sidebar);">
+            <div style="max-width:1280px;margin:0 auto;" class="px-5 md:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-muted" style="font-size:12px;">
+              <span style="font-size:12px;">KRK Portal · Makieta akademicka systemu lotniskowego (dane demonstracyjne 26.11.2026)</span>
+              <span style="font-size:12px;">Znak K stanowi tymczasowe oznaczenie makiety</span>
+            </div>
+          </footer>
+        </div>
+      `;
+    }
+
+    function startPublicBooking(flightId) {
+      state.role = 'passenger';
+      state.route = '/app/flights';
+      state.bookingModalFlightId = flightId;
+      state.bookingClass = 'Economy';
+      state.bookingSeat = '14C';
+      persistSession();
+      render();
+    }
+
+    /* ==========================================================================
+       APP SHELL (Sidebar 248px desktop, drawer mobile, 36px nav items, 4px gap)
+       ========================================================================== */
+    function getNavItemsForRole(role) {
+      if (role === 'passenger') {
+        return [
+          { route: '/app', label: 'Dashboard', icon: Icons.layout(17) },
+          { route: '/app/flights', label: 'Loty i rezerwacja', icon: Icons.plane(17) },
+          { route: '/app/tickets', label: 'Moje bilety', icon: Icons.ticket(17) }
+        ];
+      }
+      // Pracownik i Administrator mają wspólny zestaw w tym zakresie podglądu
+      return [
+        { route: '/app', label: 'Dashboard operacyjny', icon: Icons.layout(17) },
+        { route: '/app/flights', label: 'Loty', icon: Icons.plane(17) },
+        { route: '/app/operations/infrastructure', label: 'Infrastruktura', icon: Icons.building(17) }
+      ];
+    }
+
+    function getBreadcrumbs() {
+      const roleHome = getRoleLabel(state.role);
+      const map = {
+        '/app': [roleHome, 'Dashboard'],
+        '/app/flights': [roleHome, state.role === 'passenger' ? 'Loty i rezerwacja' : 'Loty'],
+        '/app/tickets': [roleHome, 'Moje bilety'],
+        '/app/operations/infrastructure': [roleHome, 'Operacje', 'Infrastruktura']
+      };
+      return map[state.route] || [roleHome, 'Widok'];
+    }
+
+    function renderSidebarContent() {
+      const navItems = getNavItemsForRole(state.role);
+      const user = getRoleUser(state.role);
+
+      return `
+        <div class="flex flex-col h-full justify-between p-4">
+          <div>
+            <!-- Nagłówek sidebara -->
+            <div class="flex items-center justify-between pb-4 mb-4" style="border-bottom:1px solid var(--border);">
+              ${renderBrandLogo()}
+              <button type="button" onclick="state.mobileDrawerOpen = false; render();" class="md:hidden icon-btn" aria-label="Zamknij menu">
+                ${Icons.close(18)}
+              </button>
+            </div>
+
+            <!-- Etykieta roli -->
+            <div class="px-3 mb-2" style="font-size:11px;font-weight:500;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted);">
+              Strefa: ${getRoleLabel(state.role)}
+            </div>
+
+            <!-- Nawigacja (36px wysokości, 4px przerwy) -->
+            <nav aria-label="Nawigacja panelu" class="flex flex-col" style="gap:4px;">
+              ${navItems.map(item => `
+                <button
+                  type="button"
+                  onclick="navigate('${item.route}')"
+                  class="nav-item ${state.route === item.route ? 'active' : ''}"
+                >
+                  <span style="color:${state.route === item.route ? 'var(--accent)' : 'var(--muted)'};display:inline-flex;">
+                    ${item.icon}
+                  </span>
+                  <span>${item.label}</span>
+                </button>
+              `).join('')}
+            </nav>
+
+            <!-- Powrót do tablicy publicznej -->
+            <div class="mt-4 pt-4" style="border-top:1px solid var(--border);">
+              <button type="button" onclick="switchRole('public')" class="nav-item text-muted">
+                <span style="display:inline-flex;">${Icons.globe(17)}</span>
+                <span>Tablica publiczna (/)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Stopka sidebara z profilem użytkownika -->
+          <div class="pt-4" style="border-top:1px solid var(--border);">
+            <div class="px-2 py-2 rounded-md" style="background-color:var(--active);">
+              <div class="flex items-center gap-2.5">
+                <div style="width:32px;height:32px;border-radius:6px;background-color:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text);flex-shrink:0;">
+                  ${Icons.user(16)}
+                </div>
+                <div class="min-w-0">
+                  <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${user.name}</div>
+                  <div class="text-muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${user.meta}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAppShell() {
+      const breadcrumbs = getBreadcrumbs();
+
+      let mainContentHtml = '';
+      if (state.role === 'passenger') {
+        if (state.route === '/app') mainContentHtml = renderPassengerDashboard();
+        else if (state.route === '/app/flights') mainContentHtml = renderPassengerFlights();
+        else if (state.route === '/app/tickets') mainContentHtml = renderPassengerTickets();
+        else mainContentHtml = renderPassengerDashboard();
+      } else {
+        if (state.route === '/app') mainContentHtml = renderOpsDashboard();
+        else if (state.route === '/app/flights') mainContentHtml = renderOpsFlights();
+        else if (state.route === '/app/operations/infrastructure') mainContentHtml = renderOpsInfrastructure();
+        else mainContentHtml = renderOpsDashboard();
+      }
+
+      return `
+        <div class="min-h-screen flex surface-bg">
+          <!-- Sidebar Desktop (248px stałej szerokości) -->
+          <aside class="hidden md:block surface-sidebar flex-shrink-0" style="width:248px;border-right:1px solid var(--border);">
+            <div style="position:sticky;top:0;height:100vh;overflow-y:auto;">
+              ${renderSidebarContent()}
+            </div>
+          </aside>
+
+          <!-- Drawer Mobilny -->
+          ${state.mobileDrawerOpen ? `
+            <div class="fixed inset-0 z-40 md:hidden flex">
+              <div onclick="state.mobileDrawerOpen = false; render();" style="position:fixed;inset:0;background-color:rgba(17,22,28,0.5);"></div>
+              <aside class="relative z-50 surface-sidebar h-full" style="width:264px;border-right:1px solid var(--border);">
+                ${renderSidebarContent()}
+              </aside>
+            </div>
+          ` : ''}
+
+          <!-- Obszar roboczy po prawej -->
+          <div class="flex-1 flex flex-col min-w-0">
+            <!-- Górny pasek kontrolny roli i motywu (kompaktowy, bez powielania breadcrumbów) -->
+            <header style="height:56px;border-bottom:1px solid var(--border);background-color:var(--card);" class="px-5 md:px-8 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="state.mobileDrawerOpen = true; render();" class="md:hidden icon-btn" aria-label="Otwórz nawigację">
+                  ${Icons.menu(18)}
+                </button>
+                <span class="md:hidden" style="font-weight:600;font-size:15px;">KRK Portal</span>
+                <span class="hidden md:inline text-muted" style="font-size:12px;">
+                  Sesja demonstracyjna · 26.11.2026
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 sm:gap-3">
+                ${renderRoleSwitcher(false)}
+                ${renderThemeButton()}
+              </div>
+            </header>
+
+            <!-- Główna treść widoku (padding desktop 32px, mobile 20px) -->
+            <main class="flex-1 p-5 md:p-8" style="max-width:1280px;width:100%;">
+              <!-- Breadcrumb w obszarze treści -->
+              <nav aria-label="Ścieżka nawigacji" class="mb-3 flex items-center gap-2 text-muted" style="font-size:12px;">
+                ${breadcrumbs.map((crumb, idx) => `
+                  ${idx > 0 ? `<span>/</span>` : ''}
+                  <span style="${idx === breadcrumbs.length - 1 ? 'color:var(--text);font-weight:500;' : ''}">${crumb}</span>
+                `).join('')}
+              </nav>
+
+              ${mainContentHtml}
+            </main>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       WIDOKI PASAŻERA
+       ========================================================================== */
+    function renderBoardingPassCard(ticket) {
+      if (!ticket) return '';
+      const isCheckedIn = ticket.status === 'checked_in' || ticket.status === 'boarded';
+
+      return `
+        <div class="ticket-card">
+          <!-- Główna część biletu -->
+          <div class="ticket-main">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5" style="border-bottom:1px solid var(--border);">
+              <div class="flex items-center gap-2.5">
+                <span style="font-size:12px;font-weight:500;letter-spacing:0.04em;text-transform:uppercase;color:var(--accent);">
+                  KARTA POKŁADOWA / BOARDING PASS
+                </span>
+                <span class="text-muted tabular-nums" style="font-size:12px;">· Ref: ${ticket.bookingRef}</span>
+              </div>
+              ${renderTicketStatus(ticket.status)}
+            </div>
+
+            <!-- Trasa: KRK -> Cel -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center mb-6">
+              <div>
+                <div class="text-muted" style="font-size:12px;">Wylot</div>
+                <div class="tabular-nums" style="font-size:30px;font-weight:500;line-height:1.15;">${ticket.origin}</div>
+                <div class="text-muted" style="font-size:13px;">Kraków-Balice</div>
+              </div>
+
+              <div class="flex flex-col sm:items-center justify-center">
+                <div class="inline-flex items-center gap-2 text-muted" style="font-size:12px;">
+                  <span>${Icons.plane(16)}</span>
+                  <span class="tabular-nums font-medium text-main">${ticket.flightCode}</span>
+                </div>
+                <div style="height:1px;width:100%;max-width:120px;background-color:var(--border);margin:6px 0;"></div>
+                <div class="text-muted tabular-nums" style="font-size:12px;">${ticket.date} · ${ticket.time}</div>
+              </div>
+
+              <div class="sm:text-right">
+                <div class="text-muted" style="font-size:12px;">Przylot</div>
+                <div style="font-size:22px;font-weight:500;line-height:1.2;">${ticket.destination}</div>
+                <div class="text-muted" style="font-size:13px;">Terminal ${ticket.terminal}</div>
+              </div>
+            </div>
+
+            <!-- Dane pasażera i klasy -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4" style="border-top:1px solid var(--border);">
+              <div>
+                <div class="text-muted" style="font-size:12px;">Pasażer</div>
+                <div style="font-size:14px;font-weight:500;">${ticket.passengerName}</div>
+              </div>
+              <div>
+                <div class="text-muted" style="font-size:12px;">Klasa podróży</div>
+                <div style="font-size:14px;font-weight:500;">${ticket.cabinClass}</div>
+              </div>
+              <div class="col-span-2 sm:col-span-1">
+                <div class="text-muted" style="font-size:12px;">Bagaż</div>
+                <div style="font-size:13px;">${ticket.baggage}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Boczny odcinek biletu (Stub) z perforacją i wycięciami -->
+          <div class="ticket-stub">
+            <div class="ticket-notch-a"></div>
+            <div class="ticket-notch-b"></div>
+
+            <div>
+              <div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:12px;">
+                Odcinek kontroli
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-1 gap-4">
+                <div>
+                  <div class="text-muted" style="font-size:12px;">Miejsce / Seat</div>
+                  <div class="tabular-nums" style="font-size:26px;font-weight:500;line-height:1.15;">${ticket.seat}</div>
+                </div>
+                <div>
+                  <div class="text-muted" style="font-size:12px;">Bramka / Gate</div>
+                  <div class="tabular-nums" style="font-size:26px;font-weight:500;line-height:1.15;color:var(--accent);">${ticket.gate}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4" style="border-top:1px solid var(--border);">
+              ${!isCheckedIn ? `
+                <button type="button" onclick="openCheckinModal('${ticket.id}')" class="btn-primary w-full">
+                  Rozpocznij odprawę
+                </button>
+              ` : `
+                <button type="button" onclick="navigate('/app/tickets')" class="btn-secondary w-full">
+                  Szczegóły biletu
+                </button>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPassengerDashboard() {
+      const primaryTicket = state.tickets.find(t => t.status === 'booked') || state.tickets[0];
+      const loungePoints = 7;
+      const loungeGoal = 10;
+      const loungePercent = Math.round((loungePoints / loungeGoal) * 100);
+
+      return `
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 style="font-size:30px;font-weight:500;line-height:1.2;margin:0;">Nadchodząca podróż</h1>
+              <p class="text-muted" style="font-size:14px;margin:4px 0 0 0;">Podsumowanie aktywnej rezerwacji, odprawy oraz limitu saloniku VIP.</p>
+            </div>
+            <button type="button" onclick="navigate('/app/flights')" class="btn-primary">
+              ${Icons.plus(16)}
+              <span>Nowa rezerwacja</span>
+            </button>
+          </div>
+
+          <!-- Główna karta biletu -->
+          <section class="mb-6" aria-label="Nadchodzący lot">
+            ${primaryTicket ? renderBoardingPassCard(primaryTicket) : `
+              <div class="surface-card rounded-lg p-6">
+                <p class="text-muted m-0">Brak aktywnych biletów. Przejdź do sekcji Loty, aby zarezerwować rejs.</p>
+              </div>
+            `}
+          </section>
+
+          <!-- Dolna siatka 2 kolumn (padding kart 24px) -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Wykorzystanie saloniku i status konta -->
+            <section class="surface-card rounded-lg" style="padding:24px;">
+              <div class="flex items-center justify-between mb-3">
+                <h2 style="font-size:16px;font-weight:500;margin:0;">Program i dostęp do saloniku VIP</h2>
+                <span class="status-badge tone-neutral"><span class="status-dot"></span>Poziom Silver</span>
+              </div>
+              <p class="text-muted" style="font-size:13px;margin:0 0 16px 0;">
+                Wykorzystane wejścia do Business Lounge w bieżącym okresie rozliczeniowym.
+              </p>
+
+              <div class="flex items-baseline justify-between mb-2">
+                <span class="tabular-nums" style="font-size:24px;font-weight:500;">${loungePoints} / ${loungeGoal} <span class="text-muted" style="font-size:13px;font-weight:400;">wejść</span></span>
+                <span class="tabular-nums text-muted" style="font-size:13px;">${loungePercent}%</span>
+              </div>
+
+              <!-- Pasek postępu (bez gradientów) -->
+              <div style="width:100%;height:8px;background-color:var(--active);border-radius:4px;overflow:hidden;">
+                <div style="width:${loungePercent}%;height:100%;background-color:var(--accent);"></div>
+              </div>
+
+              <div class="mt-4 pt-4 flex items-center justify-between text-muted" style="border-top:1px solid var(--border);font-size:12px;">
+                <span>Pozostałe vouchery: <strong class="text-main tabular-nums">3</strong></span>
+                <span>Ważne do: <span class="tabular-nums">31.12.2026</span></span>
+              </div>
+            </section>
+
+            <!-- Przegląd wszystkich rezerwacji pasażera -->
+            <section class="surface-card rounded-lg" style="padding:24px;">
+              <div class="flex items-center justify-between mb-3">
+                <h2 style="font-size:16px;font-weight:500;margin:0;">Twoje rezerwacje (<span class="tabular-nums">${state.tickets.length}</span>)</h2>
+                <button type="button" onclick="navigate('/app/tickets')" class="btn-secondary" style="padding:4px 10px;font-size:13px;">
+                  Wszystkie bilety
+                </button>
+              </div>
+              <div class="flex flex-col gap-3">
+                ${state.tickets.map(t => `
+                  <div class="p-3 rounded-md flex items-center justify-between gap-3" style="border:1px solid var(--border);background-color:var(--sidebar);">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="tabular-nums" style="font-weight:500;font-size:14px;">${t.flightCode}</span>
+                        <span style="font-size:14px;">${t.origin} → ${t.destination}</span>
+                      </div>
+                      <div class="text-muted tabular-nums" style="font-size:12px;margin-top:2px;">
+                        ${t.date} · Godz. ${t.time} · Miejsce ${t.seat}
+                      </div>
+                    </div>
+                    ${renderTicketStatus(t.status)}
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPassengerFlights() {
+      const query = state.flightsSearch.trim().toLowerCase();
+      const filtered = state.flights.filter(f => {
+        const matchQ = !query || f.code.toLowerCase().includes(query) || f.destination.toLowerCase().includes(query) || f.airline.toLowerCase().includes(query);
+        const matchS = state.flightsStatusFilter === 'all' || f.status === state.flightsStatusFilter;
+        return matchQ && matchS;
+      });
+
+      return `
+        <div>
+          <div class="mb-6">
+            <h1 style="font-size:30px;font-weight:500;line-height:1.2;margin:0;">Loty i rezerwacja</h1>
+            <p class="text-muted" style="font-size:14px;margin:4px 0 0 0;">Wybierz połączenie z portu Kraków (KRK), aby utworzyć lokalną rezerwację biletu.</p>
+          </div>
+
+          <!-- Pasek filtrów -->
+          <div class="surface-card rounded-lg p-4 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div class="relative flex-1" style="max-width:360px;">
+              <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;">
+                ${Icons.search(16)}
+              </span>
+              <input
+                type="text"
+                value="${escapeHtml(state.flightsSearch)}"
+                oninput="state.flightsSearch = this.value; render();"
+                placeholder="Szukaj kierunku lub numeru rejsu..."
+                class="field-input"
+                style="padding-left:34px;"
+              />
+            </div>
+            <select onchange="state.flightsStatusFilter = this.value; render();" class="field-input" style="max-width:220px;">
+              <option value="all" ${state.flightsStatusFilter === 'all' ? 'selected' : ''}>Wszystkie statusy</option>
+              <option value="boarding" ${state.flightsStatusFilter === 'boarding' ? 'selected' : ''}>Boarding</option>
+              <option value="on_time" ${state.flightsStatusFilter === 'on_time' ? 'selected' : ''}>Planowo</option>
+              <option value="delayed" ${state.flightsStatusFilter === 'delayed' ? 'selected' : ''}>Opóźniony</option>
+              <option value="scheduled" ${state.flightsStatusFilter === 'scheduled' ? 'selected' : ''}>Oczekuje</option>
+            </select>
+          </div>
+
+          <!-- Tabela lotów do rezerwacji -->
+          <div class="table-scroll">
+            <table class="krk-table">
+              <thead>
+                <tr>
+                  <th>Godzina</th>
+                  <th>Nr rejsu</th>
+                  <th>Kierunek</th>
+                  <th>Przewoźnik</th>
+                  <th>Bramka</th>
+                  <th>Status</th>
+                  <th>Cena od</th>
+                  <th style="text-align:right;">Rezerwacja</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(f => {
+                  const alreadyBooked = state.tickets.some(t => t.flightId === f.id && t.status !== 'cancelled');
+                  const unavailable = f.status === 'cancelled' || f.seatsLeft <= 0;
+                  return `
+                    <tr>
+                      <td class="tabular-nums" style="font-weight:500;">${f.time}</td>
+                      <td class="tabular-nums" style="font-weight:500;">${f.code}</td>
+                      <td>${f.destination}</td>
+                      <td class="text-muted">${f.airline}</td>
+                      <td class="tabular-nums">${f.gate}</td>
+                      <td>${renderFlightStatus(f.status)}</td>
+                      <td class="tabular-nums" style="font-weight:500;">${f.price} PLN</td>
+                      <td style="text-align:right;">
+                        ${alreadyBooked ? `
+                          <span class="status-badge tone-info"><span class="status-dot"></span>Posiadasz bilet</span>
+                        ` : unavailable ? `
+                          <span class="text-muted" style="font-size:12px;">Brak miejsc</span>
+                        ` : `
+                          <button type="button" onclick="openBookingModal('${f.id}')" class="btn-primary" style="padding:5px 12px;font-size:13px;">
+                            Rezerwuj
+                          </button>
+                        `}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPassengerTickets() {
+      return `
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 style="font-size:30px;font-weight:500;line-height:1.2;margin:0;">Moje bilety</h1>
+              <p class="text-muted" style="font-size:14px;margin:4px 0 0 0;">Zarządzaj rezerwacjami i przeprowadź odprawę online (booked → checked_in).</p>
+            </div>
+            <button type="button" onclick="navigate('/app/flights')" class="btn-secondary">
+              ${Icons.plus(16)}
+              <span>Zarezerwuj kolejny lot</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-6">
+            ${state.tickets.map(t => `
+              <div>
+                ${renderBoardingPassCard(t)}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       WIDOKI PRACOWNIKA I ADMINISTRATORA
+       ========================================================================== */
+    function renderOpsDashboard() {
+      const totalFlights = state.flights.length;
+      const boardingCount = state.flights.filter(f => f.status === 'boarding').length;
+      const delayedCount = state.flights.filter(f => f.status === 'delayed').length;
+      const activeGates = state.gates.filter(g => g.status !== 'maintenance').length;
+
+      return `
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 style="font-size:30px;font-weight:500;line-height:1.2;margin:0;">Dashboard operacyjny</h1>
+              <p class="text-muted" style="font-size:14px;margin:4px 0 0 0;">Stan operacji lotniczych i przepustowości bramek · 26.11.2026</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="navigate('/app/flights')" class="btn-primary">
+                Zarządzaj lotami
+              </button>
+              <button type="button" onclick="navigate('/app/operations/infrastructure')" class="btn-secondary">
+                Infrastruktura
+              </button>
+            </div>
+          </div>
+
+          <!-- Metryki operacyjne (cyfry tabularne, brak animowanych liczników) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="surface-card rounded-lg" style="padding:24px;">
+              <div class="text-muted" style="font-size:12px;">Zaplanowane odloty</div>
+              <div class="tabular-nums mt-2" style="font-size:30px;font-weight:500;line-height:1.1;">${totalFlights}</div>
+              <div class="text-muted mt-2" style="font-size:12px;">Terminal T1 · Doba operacyjna</div>
+            </div>
+
+            <div class="surface-card rounded-lg" style="padding:24px;">
+              <div class="text-muted" style="font-size:12px;">Aktywny boarding</div>
+              <div class="tabular-nums mt-2 text-accent" style="font-size:30px;font-weight:500;line-height:1.1;">${boardingCount}</div>
+              <div class="text-muted mt-2" style="font-size:12px;">Wejście pasażerów na pokład</div>
+            </div>
+
+            <div class="surface-card rounded-lg" style="padding:24px;">
+              <div class="text-muted" style="font-size:12px;">Opóźnienia</div>
+              <div class="tabular-nums mt-2" style="font-size:30px;font-weight:500;line-height:1.1;">${delayedCount}</div>
+              <div class="text-muted mt-2" style="font-size:12px;">Wymaga koordynacji slotów</div>
+            </div>
+
+            <div class="surface-card rounded-lg" style="padding:24px;">
+              <div class="text-muted" style="font-size:12px;">Sprawne bramki</div>
+              <div class="tabular-nums mt-2" style="font-size:30px;font-weight:500;line-height:1.1;">${activeGates} / ${state.gates.length}</div>
+              <div class="text-muted mt-2" style="font-size:12px;">1 bramka w serwisie technicznym</div>
+            </div>
+          </div>
+
+          <!-- Siatka przeglądu bramek -->
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <h2 style="font-size:18px;font-weight:500;margin:0;">Przegląd stanowisk (Bramki T1)</h2>
+              <button type="button" onclick="navigate('/app/operations/infrastructure')" class="btn-secondary" style="padding:4px 10px;font-size:13px;">
+                Pełny widok infrastruktury
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${state.gates.map(g => `
+                <div class="surface-card rounded-lg" style="padding:20px;">
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="tabular-nums" style="font-size:20px;font-weight:500;">Bramka ${g.code}</span>
+                    ${renderGateStatus(g.status)}
+                  </div>
+                  <div class="text-muted" style="font-size:12px;margin-bottom:8px;">${g.terminal}</div>
+                  <div class="pt-3 flex items-center justify-between" style="border-top:1px solid var(--border);font-size:13px;">
+                    <span class="text-muted">Przypisany rejs:</span>
+                    <span class="tabular-nums" style="font-weight:500;">${g.assignedFlight} (${g.nextSlot})</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderOpsFlights() {
+      const isAdmin = state.role === 'admin';
+      const query = state.flightsSearch.trim().toLowerCase();
+      const filtered = state.flights.filter(f => {
+        const matchQ = !query || f.code.toLowerCase().includes(query) || f.destination.toLowerCase().includes(query) || f.airline.toLowerCase().includes(query);
+        const matchS = state.flightsStatusFilter === 'all' || f.status === state.flightsStatusFilter;
+        return matchQ && matchS;
+      });
+
+      const gateOptions = ['—', ...state.gates.filter(g => g.status !== 'maintenance').map(g => g.code)];
+
+      return `
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 style="font-size:30px;font-weight:500;line-height:1.2;margin:0;">Loty</h1>
+              <p class="text-muted" style="font-size:14px;margin:4px 0 0 0;">
+                Wspólna lista operacyjna. Zmiana bramki i statusu bezpośrednio w wierszu${isAdmin ? '; uprawnienia administratora umożliwiają usuwanie lotów' : ''}.
+              </p>
+            </div>
+            <button type="button" onclick="openAddFlightModal()" class="btn-primary">
+              ${Icons.plus(16)}
+              <span>Dodaj lot</span>
+            </button>
+          </div>
+
+          <!-- Filtry -->
+          <div class="surface-card rounded-lg p-4 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div class="relative flex-1" style="max-width:360px;">
+              <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;">
+                ${Icons.search(16)}
+              </span>
+              <input
+                type="text"
+                value="${escapeHtml(state.flightsSearch)}"
+                oninput="state.flightsSearch = this.value; render();"
+                placeholder="Filtruj po numerze lotu, kierunku, linii..."
+                class="field-input"
+                style="padding-left:34px;"
+              />
+            </div>
+            <select onchange="state.flightsStatusFilter = this.value; render();" class="field-input" style="max-width:220px;">
+              <option value="all" ${state.flightsStatusFilter === 'all' ? 'selected' : ''}>Wszystkie statusy</option>
+              <option value="boarding" ${state.flightsStatusFilter === 'boarding' ? 'selected' : ''}>Boarding</option>
+              <option value="on_time" ${state.flightsStatusFilter === 'on_time' ? 'selected' : ''}>Planowo</option>
+              <option value="delayed" ${state.flightsStatusFilter === 'delayed' ? 'selected' : ''}>Opóźniony</option>
+              <option value="scheduled" ${state.flightsStatusFilter === 'scheduled' ? 'selected' : ''}>Oczekuje</option>
+              <option value="cancelled" ${state.flightsStatusFilter === 'cancelled' ? 'selected' : ''}>Odwołany</option>
+            </select>
+          </div>
+
+          <!-- Tabela operacyjna lotów -->
+          <div class="table-scroll">
+            <table class="krk-table">
+              <thead>
+                <tr>
+                  <th>Godzina</th>
+                  <th>Nr rejsu</th>
+                  <th>Kierunek</th>
+                  <th>Przewoźnik</th>
+                  <th>Bramka (Inline)</th>
+                  <th>Status (Inline)</th>
+                  <th style="text-align:right;">Akcje</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(f => `
+                  <tr>
+                    <td class="tabular-nums" style="font-weight:500;">${f.time}</td>
+                    <td class="tabular-nums" style="font-weight:500;">${f.code}</td>
+                    <td>${f.destination}</td>
+                    <td class="text-muted">${f.airline}</td>
+                    <td>
+                      <select
+                        aria-label="Bramka dla lotu ${f.code}"
+                        onchange="updateFlightGate('${f.id}', this.value)"
+                        class="field-input tabular-nums"
+                        style="width:96px;padding:4px 8px;font-size:13px;"
+                      >
+                        ${gateOptions.map(gCode => `<option value="${gCode}" ${f.gate === gCode ? 'selected' : ''}>${gCode}</option>`).join('')}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        aria-label="Status dla lotu ${f.code}"
+                        onchange="updateFlightStatus('${f.id}', this.value)"
+                        class="field-input"
+                        style="width:140px;padding:4px 8px;font-size:13px;"
+                      >
+                        <option value="scheduled" ${f.status === 'scheduled' ? 'selected' : ''}>Oczekuje</option>
+                        <option value="on_time" ${f.status === 'on_time' ? 'selected' : ''}>Planowo</option>
+                        <option value="boarding" ${f.status === 'boarding' ? 'selected' : ''}>Boarding</option>
+                        <option value="delayed" ${f.status === 'delayed' ? 'selected' : ''}>Opóźniony</option>
+                        <option value="cancelled" ${f.status === 'cancelled' ? 'selected' : ''}>Odwołany</option>
+                      </select>
+                    </td>
+                    <td style="text-align:right;">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onclick="openEditFlightModal('${f.id}')"
+                          class="icon-btn"
+                          title="Edytuj parametry lotu"
+                          aria-label="Edytuj lot ${f.code}"
+                        >
+                          ${Icons.edit(16)}
+                        </button>
+                        ${isAdmin ? `
+                          <button
+                            type="button"
+                            onclick="state.deleteConfirmFlightId = '${f.id}'; render();"
+                            class="icon-btn danger"
+                            title="Usuń lot (Administrator)"
+                            aria-label="Usuń lot ${f.code}"
+                          >
+                            ${Icons.trash(16)}
+                          </button>
+                        ` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOpsInfrastructure() {
+      const flightCodes = ['—', ...state.flights.filter(f => f.status !== 'cancelled').map(f => f.code)];
+
+      return `
+        <div>
+          <div class="mb-6">
+            <h1 style="font-size:30px;font-weight:500;line-height:1.2;margin:0;">Infrastruktura portu</h1>
+            <p class="text-muted" style="font-size:14px;margin:4px 0 0 0;">Przydział bramek odlotowych oraz bieżąca zajętość saloników VIP.</p>
+          </div>
+
+          <!-- Sekcja 1: Bramki -->
+          <section class="mb-8">
+            <h2 style="font-size:18px;font-weight:500;margin:0 0 12px 0;">Bramki odlotowe (Terminal T1)</h2>
+            <div class="table-scroll">
+              <table class="krk-table">
+                <thead>
+                  <tr>
+                    <th>Bramka</th>
+                    <th>Strefa terminala</th>
+                    <th>Status stanowiska</th>
+                    <th>Przypisany rejs</th>
+                    <th>Najbliższy slot</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.gates.map(g => `
+                    <tr>
+                      <td class="tabular-nums" style="font-weight:500;">${g.code}</td>
+                      <td class="text-muted">${g.terminal}</td>
+                      <td>
+                        <select
+                          aria-label="Status bramki ${g.code}"
+                          onchange="updateGateStatus('${g.id}', this.value)"
+                          class="field-input"
+                          style="width:185px;padding:4px 8px;font-size:13px;"
+                        >
+                          <option value="available" ${g.status === 'available' ? 'selected' : ''}>Wolna</option>
+                          <option value="occupied" ${g.status === 'occupied' ? 'selected' : ''}>Zajęta</option>
+                          <option value="maintenance" ${g.status === 'maintenance' ? 'selected' : ''}>Nieczynna / Serwis</option>
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          aria-label="Przypisany lot do bramki ${g.code}"
+                          ${g.status === 'maintenance' ? 'disabled' : ''}
+                          onchange="updateGateFlight('${g.id}', this.value)"
+                          class="field-input tabular-nums"
+                          style="width:130px;padding:4px 8px;font-size:13px;"
+                        >
+                          ${flightCodes.map(fc => `<option value="${fc}" ${g.assignedFlight === fc ? 'selected' : ''}>${fc}</option>`).join('')}
+                        </select>
+                      </td>
+                      <td class="tabular-nums text-muted">${g.nextSlot}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Sekcja 2: Saloniki VIP -->
+          <section>
+            <h2 style="font-size:18px;font-weight:500;margin:0 0 12px 0;">Saloniki Business & VIP</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              ${state.lounges.map(l => {
+                const pct = Math.round((l.currentGuests / l.capacity) * 100);
+                return `
+                  <div class="surface-card rounded-lg" style="padding:24px;">
+                    <div class="flex items-start justify-between gap-3 mb-2">
+                      <div>
+                        <h3 style="font-size:16px;font-weight:500;margin:0;">${l.name}</h3>
+                        <div class="text-muted" style="font-size:12px;">${l.terminal}</div>
+                      </div>
+                      <span class="status-badge tone-ok"><span class="status-dot"></span>Otwarty</span>
+                    </div>
+
+                    <div class="my-4">
+                      <div class="flex items-baseline justify-between mb-1.5">
+                        <span class="tabular-nums" style="font-size:22px;font-weight:500;">${l.currentGuests} / ${l.capacity} <span class="text-muted" style="font-size:13px;font-weight:400;">gości</span></span>
+                        <span class="tabular-nums text-muted" style="font-size:13px;">${pct}% pojemności</span>
+                      </div>
+                      <div style="width:100%;height:8px;background-color:var(--active);border-radius:4px;overflow:hidden;">
+                        <div style="width:${pct}%;height:100%;background-color:${pct > 85 ? 'var(--accent)' : 'var(--primary-bg)'};"></div>
+                      </div>
+                    </div>
+
+                    <div class="pt-4 flex items-center justify-between gap-2" style="border-top:1px solid var(--border);">
+                      <span class="text-muted" style="font-size:12px;">Rejestracja recepcji VIP:</span>
+                      <div class="flex items-center gap-2">
+                        <button type="button" onclick="adjustLoungeGuests('${l.id}', -1)" ${l.currentGuests <= 0 ? 'disabled' : ''} class="btn-secondary" style="padding:4px 10px;font-size:13px;">
+                          Wyjście (-1)
+                        </button>
+                        <button type="button" onclick="adjustLoungeGuests('${l.id}', 1)" ${l.currentGuests >= l.capacity ? 'disabled' : ''} class="btn-primary" style="padding:4px 10px;font-size:13px;">
+                          Wejście (+1)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       LOGIKA OPERACYJNA (Bramki, Loty, Saloniki)
+       ========================================================================== */
+    function updateFlightGate(flightId, newGate) {
+      const flight = state.flights.find(f => f.id === flightId);
+      if (!flight) return;
+      if (flight.status === 'boarding' && newGate === '—') {
+        showToast('Reguła operacyjna: Boarding wymaga przypisanej bramki.');
+        render();
+        return;
+      }
+      flight.gate = newGate;
+      // Zsynchronizuj bilet pasażera jeśli dotyczy tego lotu
+      state.tickets.forEach(t => {
+        if (t.flightId === flightId) t.gate = newGate;
+      });
+      persistSession();
+      showToast(`Zaktualizowano bramkę dla lotu ${flight.code} na ${newGate}.`);
+    }
+
+    function updateFlightStatus(flightId, newStatus) {
+      const flight = state.flights.find(f => f.id === flightId);
+      if (!flight) return;
+      if (newStatus === 'boarding' && flight.gate === '—') {
+        showToast('Reguła operacyjna: Przed rozpoczęciem boardingu przypisz bramkę.');
+        render();
+        return;
+      }
+      flight.status = newStatus;
+      if (newStatus === 'cancelled') {
+        flight.gate = '—';
+      }
+      persistSession();
+      showToast(`Zmieniono status rejsu ${flight.code}.`);
+    }
+
+    function updateGateStatus(gateId, newStatus) {
+      const gate = state.gates.find(g => g.id === gateId);
+      if (!gate) return;
+      if (newStatus === 'maintenance' && gate.assignedFlight !== '—') {
+        const activeFlight = state.flights.find(f => f.code === gate.assignedFlight && (f.status === 'boarding' || f.status === 'on_time'));
+        if (activeFlight) {
+          showToast(`Blokada: Bramka ${gate.code} obsługuje aktywny lot ${activeFlight.code}.`);
+          render();
+          return;
+        }
+        gate.assignedFlight = '—';
+      }
+      gate.status = newStatus;
+      persistSession();
+      showToast(`Zaktualizowano stan bramki ${gate.code}.`);
+    }
+
+    function updateGateFlight(gateId, flightCode) {
+      const gate = state.gates.find(g => g.id === gateId);
+      if (!gate) return;
+      gate.assignedFlight = flightCode;
+      if (flightCode !== '—' && gate.status === 'available') {
+        gate.status = 'occupied';
+      }
+      persistSession();
+      showToast(`Przypisano rejs ${flightCode} do bramki ${gate.code}.`);
+    }
+
+    function adjustLoungeGuests(loungeId, delta) {
+      const lounge = state.lounges.find(l => l.id === loungeId);
+      if (!lounge) return;
+      const next = lounge.currentGuests + delta;
+      if (next < 0 || next > lounge.capacity) return;
+      lounge.currentGuests = next;
+      persistSession();
+      render();
+    }
+
+    /* ==========================================================================
+       MODALE: REZERWACJA, ODPRAWA (3 KROKI), DODAWANIE/EDYCJA/USUWANIE LOTU
+       ========================================================================== */
+    function openBookingModal(flightId) {
+      state.bookingModalFlightId = flightId;
+      state.bookingClass = 'Economy';
+      state.bookingSeat = '14C';
+      render();
+    }
+
+    function confirmBooking() {
+      const flight = state.flights.find(f => f.id === state.bookingModalFlightId);
+      if (!flight) return;
+
+      const exists = state.tickets.some(t => t.flightId === flight.id && t.status !== 'cancelled');
+      if (exists) {
+        showToast('Masz już aktywny bilet na ten lot.');
+        state.bookingModalFlightId = null;
+        render();
+        return;
+      }
+
+      const newTicket = {
+        id: 't-' + Date.now(),
+        bookingRef: 'KRK-' + Math.floor(1000 + Math.random() * 9000),
+        flightId: flight.id,
+        flightCode: flight.code,
+        origin: flight.origin,
+        destination: flight.destination,
+        date: flight.date,
+        time: flight.time,
+        passengerName: 'Jan Kowalski',
+        seat: state.bookingSeat,
+        cabinClass: state.bookingClass,
+        gate: flight.gate,
+        terminal: flight.terminal,
+        status: 'booked',
+        baggage: state.bookingClass === 'Business'
+          ? '2x bagaż podręczny + 2x rejestrowany (32 kg)'
+          : '1x bagaż podręczny (8 kg) + 1x rejestrowany (23 kg)'
+      };
+
+      state.tickets.unshift(newTicket);
+      flight.seatsLeft = Math.max(0, flight.seatsLeft - 1);
+      state.bookingModalFlightId = null;
+      state.route = '/app/tickets';
+      persistSession();
+      showToast(`Utworzono rezerwację ${newTicket.bookingRef} na rejs ${flight.code}.`);
+    }
+
+    function openCheckinModal(ticketId) {
+      state.checkinModalTicketId = ticketId;
+      state.checkinStep = 1;
+      state.checkinDataConfirmed = false;
+      state.checkinBaggageConfirmed = false;
+      render();
+    }
+
+    function completeCheckin() {
+      const ticket = state.tickets.find(t => t.id === state.checkinModalTicketId);
+      if (!ticket) return;
+      ticket.status = 'checked_in';
+      state.checkinModalTicketId = null;
+      persistSession();
+      showToast(`Odprawa zakończona. Status biletu ${ticket.bookingRef}: checked_in.`);
+    }
+
+    function openAddFlightModal() {
+      state.flightEditorModal = {
+        mode: 'add',
+        flight: {
+          code: 'LO 3910',
+          airline: 'PLL LOT',
+          destination: 'Monachium (MUC)',
+          time: '19:45',
+          terminal: 'T1',
+          gate: 'B02',
+          status: 'scheduled',
+          price: 490
+        }
+      };
+      render();
+    }
+
+    function openEditFlightModal(flightId) {
+      const f = state.flights.find(item => item.id === flightId);
+      if (!f) return;
+      state.flightEditorModal = {
+        mode: 'edit',
+        flight: { ...f }
+      };
+      render();
+    }
+
+    function saveFlightEditor(event) {
+      event.preventDefault();
+      const form = event.target;
+      const data = {
+        code: form.code.value.trim().toUpperCase(),
+        airline: form.airline.value.trim(),
+        destination: form.destination.value.trim(),
+        time: form.time.value.trim(),
+        terminal: 'T1',
+        gate: form.gate.value,
+        status: form.status.value,
+        price: Number(form.price.value) || 450
+      };
+
+      if (!data.code || !data.destination || !data.time) {
+        showToast('Uzupełnij wymagane pola formularza.');
+        return;
+      }
+
+      if (state.flightEditorModal.mode === 'add') {
+        state.flights.push({
+          id: 'f-' + Date.now(),
+          origin: 'KRK',
+          date: '26.11.2026',
+          seatsLeft: 24,
+          ...data
+        });
+        showToast(`Dodano nowy rejs ${data.code} do rozkładu.`);
+      } else {
+        const idx = state.flights.findIndex(f => f.id === state.flightEditorModal.flight.id);
+        if (idx !== -1) {
+          state.flights[idx] = { ...state.flights[idx], ...data };
+          showToast(`Zapisano zmiany dla rejsu ${data.code}.`);
+        }
+      }
+
+      state.flightEditorModal = null;
+      persistSession();
+      render();
+    }
+
+    function confirmDeleteFlight() {
+      const id = state.deleteConfirmFlightId;
+      if (!id) return;
+      const hasTicket = state.tickets.some(t => t.flightId === id && t.status !== 'cancelled');
+      if (hasTicket) {
+        showToast('Blokada integralności: Nie można usunąć lotu z aktywnym biletem.');
+        state.deleteConfirmFlightId = null;
+        render();
+        return;
+      }
+      state.flights = state.flights.filter(f => f.id !== id);
+      state.deleteConfirmFlightId = null;
+      persistSession();
+      showToast('Usunięto rejs z listy operacyjnej.');
+    }
+
+    function renderModals() {
+      let html = '';
+
+      // 1. Modal Rezerwacji
+      if (state.bookingModalFlightId) {
+        const flight = state.flights.find(f => f.id === state.bookingModalFlightId);
+        if (flight) {
+          const multiplier = state.bookingClass === 'Business' ? 1.8 : state.bookingClass === 'Economy Plus' ? 1.25 : 1;
+          const totalPrice = Math.round(flight.price * multiplier);
+          const seats = ['03A', '04F', '08B', '12D', '14C', '16A', '19E'];
+
+          html += `
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color:rgba(17,22,28,0.55);">
+              <div class="surface-card rounded-lg w-full" style="max-width:480px;padding:24px;">
+                <div class="flex items-center justify-between pb-3 mb-4" style="border-bottom:1px solid var(--border);">
+                  <h2 style="font-size:18px;font-weight:500;margin:0;">Rezerwacja lotu ${flight.code}</h2>
+                  <button type="button" onclick="state.bookingModalFlightId = null; render();" class="icon-btn" aria-label="Zamknij">
+                    ${Icons.close(16)}
+                  </button>
+                </div>
+
+                <div class="p-3 rounded-md mb-4" style="background-color:var(--sidebar);border:1px solid var(--border);">
+                  <div style="font-weight:500;font-size:15px;">${flight.origin} → ${flight.destination}</div>
+                  <div class="text-muted tabular-nums" style="font-size:13px;">${flight.date} · Odlot ${flight.time} · ${flight.airline}</div>
+                </div>
+
+                <div class="flex flex-col gap-4 mb-6">
+                  <div>
+                    <label class="block mb-1.5" style="font-size:13px;font-weight:500;">Klasa podróży</label>
+                    <select onchange="state.bookingClass = this.value; render();" class="field-input">
+                      <option value="Economy" ${state.bookingClass === 'Economy' ? 'selected' : ''}>Economy (podstawowa)</option>
+                      <option value="Economy Plus" ${state.bookingClass === 'Economy Plus' ? 'selected' : ''}>Economy Plus (+bagaż rejestrowany)</option>
+                      <option value="Business" ${state.bookingClass === 'Business' ? 'selected' : ''}>Business (+Fast Track i Business Lounge)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block mb-1.5" style="font-size:13px;font-weight:500;">Wybór miejsca</label>
+                    <select onchange="state.bookingSeat = this.value; render();" class="field-input tabular-nums">
+                      ${seats.map(s => `<option value="${s}" ${state.bookingSeat === s ? 'selected' : ''}>Miejsce ${s}</option>`).join('')}
+                    </select>
+                  </div>
+
+                  <div class="flex items-center justify-between pt-3" style="border-top:1px solid var(--border);">
+                    <span class="text-muted" style="font-size:13px;">Kwota podglądu (sesja lokalna):</span>
+                    <span class="tabular-nums" style="font-size:20px;font-weight:500;">${totalPrice} PLN</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                  <button type="button" onclick="state.bookingModalFlightId = null; render();" class="btn-secondary">Anuluj</button>
+                  <button type="button" onclick="confirmBooking()" class="btn-primary">Potwierdź rezerwację</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // 2. Modal Odprawy (3 kroki: Dane pasażera -> Bagaż -> Podsumowanie)
+      if (state.checkinModalTicketId) {
+        const ticket = state.tickets.find(t => t.id === state.checkinModalTicketId);
+        if (ticket) {
+          html += `
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color:rgba(17,22,28,0.55);">
+              <div class="surface-card rounded-lg w-full" style="max-width:520px;padding:24px;">
+                <div class="flex items-center justify-between pb-3 mb-4" style="border-bottom:1px solid var(--border);">
+                  <div>
+                    <h2 style="font-size:18px;font-weight:500;margin:0;">Odprawa online · ${ticket.flightCode}</h2>
+                    <div class="text-muted tabular-nums" style="font-size:12px;">Krok ${state.checkinStep} z 3 · Rezerwacja ${ticket.bookingRef}</div>
+                  </div>
+                  <button type="button" onclick="state.checkinModalTicketId = null; render();" class="icon-btn" aria-label="Zamknij">
+                    ${Icons.close(16)}
+                  </button>
+                </div>
+
+                <!-- Pasek kroków -->
+                <div class="grid grid-cols-3 gap-2 mb-5">
+                  <div class="p-2 rounded text-center" style="font-size:12px;font-weight:500;background-color:${state.checkinStep >= 1 ? 'var(--active)' : 'var(--sidebar)'};border:1px solid ${state.checkinStep === 1 ? 'var(--accent)' : 'var(--border)'};">
+                    1. Dane pasażera
+                  </div>
+                  <div class="p-2 rounded text-center" style="font-size:12px;font-weight:500;background-color:${state.checkinStep >= 2 ? 'var(--active)' : 'var(--sidebar)'};border:1px solid ${state.checkinStep === 2 ? 'var(--accent)' : 'var(--border)'};">
+                    2. Bagaż
+                  </div>
+                  <div class="p-2 rounded text-center" style="font-size:12px;font-weight:500;background-color:${state.checkinStep >= 3 ? 'var(--active)' : 'var(--sidebar)'};border:1px solid ${state.checkinStep === 3 ? 'var(--accent)' : 'var(--border)'};">
+                    3. Podsumowanie
+                  </div>
+                </div>
+
+                ${state.checkinStep === 1 ? `
+                  <div class="mb-6">
+                    <div class="p-3 rounded-md mb-4" style="background-color:var(--sidebar);border:1px solid var(--border);font-size:13px;">
+                      <div class="mb-1"><span class="text-muted">Imię i nazwisko:</span> <strong>${ticket.passengerName}</strong></div>
+                      <div class="mb-1"><span class="text-muted">Dokument podróży:</span> Paszport / Dowód osobisty (zweryfikowany)</div>
+                      <div><span class="text-muted">Trasa:</span> ${ticket.origin} → ${ticket.destination} (${ticket.date})</div>
+                    </div>
+                    <label class="flex items-start gap-2.5 cursor-pointer" style="font-size:14px;">
+                      <input type="checkbox" ${state.checkinDataConfirmed ? 'checked' : ''} onchange="state.checkinDataConfirmed = this.checked; render();" style="margin-top:4px;" />
+                      <span>Potwierdzam zgodność danych osobowych pasażera z dokumentem podróży.</span>
+                    </label>
+                  </div>
+                  <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="state.checkinModalTicketId = null; render();" class="btn-secondary">Anuluj</button>
+                    <button type="button" ${!state.checkinDataConfirmed ? 'disabled' : ''} onclick="state.checkinStep = 2; render();" class="btn-primary">Dalej: Bagaż</button>
+                  </div>
+                ` : state.checkinStep === 2 ? `
+                  <div class="mb-6">
+                    <div class="p-3 rounded-md mb-4 flex items-start gap-3" style="background-color:var(--sidebar);border:1px solid var(--border);font-size:13px;">
+                      <span class="text-muted" style="margin-top:2px;">${Icons.luggage(18)}</span>
+                      <div>
+                        <div style="font-weight:500;margin-bottom:2px;">Zadeklarowany limit bagażu</div>
+                        <div class="text-muted">${ticket.baggage}</div>
+                      </div>
+                    </div>
+                    <label class="flex items-start gap-2.5 cursor-pointer" style="font-size:14px;">
+                      <input type="checkbox" ${state.checkinBaggageConfirmed ? 'checked' : ''} onchange="state.checkinBaggageConfirmed = this.checked; render();" style="margin-top:4px;" />
+                      <span>Oświadczam, że mój bagaż nie zawiera przedmiotów zabronionych w transporcie lotniczym.</span>
+                    </label>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="state.checkinStep = 1; render();" class="btn-secondary">Wstecz</button>
+                    <button type="button" ${!state.checkinBaggageConfirmed ? 'disabled' : ''} onclick="state.checkinStep = 3; render();" class="btn-primary">Dalej: Podsumowanie</button>
+                  </div>
+                ` : `
+                  <div class="mb-6">
+                    <div class="p-4 rounded-md" style="background-color:var(--sidebar);border:1px solid var(--border);font-size:13px;">
+                      <div style="font-weight:500;font-size:15px;margin-bottom:8px;">Gotowe do wystawienia karty pokładowej</div>
+                      <div class="grid grid-cols-2 gap-2">
+                        <div><span class="text-muted">Rejs:</span> <strong class="tabular-nums">${ticket.flightCode}</strong></div>
+                        <div><span class="text-muted">Miejsce:</span> <strong class="tabular-nums">${ticket.seat}</strong></div>
+                        <div><span class="text-muted">Bramka:</span> <strong class="tabular-nums">${ticket.gate}</strong></div>
+                        <div><span class="text-muted">Nowy status:</span> <strong>checked_in</strong></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="state.checkinStep = 2; render();" class="btn-secondary">Wstecz</button>
+                    <button type="button" onclick="completeCheckin()" class="btn-primary">
+                      ${Icons.check(16)}
+                      <span>Zakończ odprawę</span>
+                    </button>
+                  </div>
+                `}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // 3. Modal Dodawania / Edycji Lotu (Pracownik / Admin)
+      if (state.flightEditorModal) {
+        const { mode, flight } = state.flightEditorModal;
+        const gateOptions = ['—', ...state.gates.filter(g => g.status !== 'maintenance').map(g => g.code)];
+
+        html += `
+          <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color:rgba(17,22,28,0.55);">
+            <div class="surface-card rounded-lg w-full" style="max-width:500px;padding:24px;">
+              <div class="flex items-center justify-between pb-3 mb-4" style="border-bottom:1px solid var(--border);">
+                <h2 style="font-size:18px;font-weight:500;margin:0;">${mode === 'add' ? 'Dodaj nowy lot' : 'Edycja rejsu ' + flight.code}</h2>
+                <button type="button" onclick="state.flightEditorModal = null; render();" class="icon-btn" aria-label="Zamknij">
+                  ${Icons.close(16)}
+                </button>
+              </div>
+
+              <form onsubmit="saveFlightEditor(event)" class="flex flex-col gap-3.5">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block mb-1" style="font-size:12px;font-weight:500;">Numer rejsu</label>
+                    <input name="code" type="text" required value="${escapeHtml(flight.code)}" class="field-input tabular-nums" />
+                  </div>
+                  <div>
+                    <label class="block mb-1" style="font-size:12px;font-weight:500;">Godzina odlotu</label>
+                    <input name="time" type="text" required value="${escapeHtml(flight.time)}" placeholder="HH:MM" class="field-input tabular-nums" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block mb-1" style="font-size:12px;font-weight:500;">Kierunek docelowy</label>
+                  <input name="destination" type="text" required value="${escapeHtml(flight.destination)}" class="field-input" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block mb-1" style="font-size:12px;font-weight:500;">Przewoźnik</label>
+                    <input name="airline" type="text" required value="${escapeHtml(flight.airline)}" class="field-input" />
+                  </div>
+                  <div>
+                    <label class="block mb-1" style="font-size:12px;font-weight:500;">Cena bazowa (PLN)</label>
+                    <input name="price" type="number" min="50" value="${flight.price}" class="field-input tabular-nums" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block mb-1" style="font-size:12px;font-weight:500;">Bramka</label>
+                    <select name="gate" class="field-input tabular-nums">
+                      ${gateOptions.map(g => `<option value="${g}" ${flight.gate === g ? 'selected' : ''}>${g}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block mb-1" style="font-size:12px;font-weight:500;">Status operacyjny</label>
+                    <select name="status" class="field-input">
+                      <option value="scheduled" ${flight.status === 'scheduled' ? 'selected' : ''}>Oczekuje</option>
+                      <option value="on_time" ${flight.status === 'on_time' ? 'selected' : ''}>Planowo</option>
+                      <option value="boarding" ${flight.status === 'boarding' ? 'selected' : ''}>Boarding</option>
+                      <option value="delayed" ${flight.status === 'delayed' ? 'selected' : ''}>Opóźniony</option>
+                      <option value="cancelled" ${flight.status === 'cancelled' ? 'selected' : ''}>Odwołany</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 mt-2" style="border-top:1px solid var(--border);">
+                  <button type="button" onclick="state.flightEditorModal = null; render();" class="btn-secondary">Anuluj</button>
+                  <button type="submit" class="btn-primary">Zapisz rejs</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Dialog potwierdzenia usunięcia (tylko Administrator)
+      if (state.deleteConfirmFlightId) {
+        const flight = state.flights.find(f => f.id === state.deleteConfirmFlightId);
+        if (flight) {
+          html += `
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color:rgba(17,22,28,0.55);">
+              <div class="surface-card rounded-lg w-full" style="max-width:420px;padding:24px;">
+                <h2 style="font-size:18px;font-weight:500;margin:0 0 8px 0;">Usunąć rejs ${flight.code}?</h2>
+                <p class="text-muted" style="font-size:14px;margin:0 0 20px 0;">
+                  Operacja usunie połączenie do <strong>${flight.destination}</strong> z lokalnego rozkładu. Loty z aktywnymi biletami są chronione przed usunięciem.
+                </p>
+                <div class="flex items-center justify-end gap-2">
+                  <button type="button" onclick="state.deleteConfirmFlightId = null; render();" class="btn-secondary">Anuluj</button>
+                  <button type="button" onclick="confirmDeleteFlight()" class="btn-danger">Usuń lot</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      return html;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ==========================================================================
+       GŁÓWNA FUNKCJA RENDERUJĄCA
+       ========================================================================== */
+    function render() {
+      const root = document.getElementById('app');
+      if (!root) return;
+
+      const viewHtml = state.role === 'public' ? renderPublicView() : renderAppShell();
+      const modalsHtml = renderModals();
+      const toastHtml = state.toastMessage ? `
+        <div role="status" class="fixed bottom-5 right-5 z-50 surface-card rounded-md px-4 py-3 flex items-center gap-2.5" style="border-left:3px solid var(--accent);max-width:380px;">
+          <span style="font-size:13px;font-weight:500;">${escapeHtml(state.toastMessage)}</span>
+        </div>
+      ` : '';
+
+      root.innerHTML = viewHtml + modalsHtml + toastHtml;
+    }
+
+    window.onload = function () {
+      render();
+    };
+  </script>
+</body>
+</html>
