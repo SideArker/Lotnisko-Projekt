@@ -42,51 +42,51 @@ public class LoungeVisitRepository {
             JOIN terminals t ON t.terminal_id = l.terminal_id
             """;
 
-    private final RowMapper<LoungeVisit> mapper = (wynik, numer) -> {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString("country_code"));
-        kraj.setName(wynik.getString("country_name"));
-        kraj.setPhonePrefix(wynik.getString("phone_prefix"));
+    private final RowMapper<LoungeVisit> mapper = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("country_name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
 
-        Passenger pasazer = new Passenger();
-        pasazer.setPassengerId(wynik.getInt("passenger_id"));
-        pasazer.setFirstName(wynik.getString("first_name"));
-        pasazer.setLastName(wynik.getString("last_name"));
-        pasazer.setPhoneNumber(wynik.getString("phone_number"));
-        pasazer.setEmail(wynik.getString("email"));
-        pasazer.setCitizenshipCountry(kraj);
+        Passenger passenger = new Passenger();
+        passenger.setPassengerId(resultSet.getInt("passenger_id"));
+        passenger.setFirstName(resultSet.getString("first_name"));
+        passenger.setLastName(resultSet.getString("last_name"));
+        passenger.setPhoneNumber(resultSet.getString("phone_number"));
+        passenger.setEmail(resultSet.getString("email"));
+        passenger.setCitizenshipCountry(country);
 
-        LoungeAccess dostep = new LoungeAccess();
-        dostep.setAccessId(wynik.getInt("access_id"));
-        dostep.setAccessType(wynik.getString("access_type"));
-        dostep.setValidFrom(wynik.getObject("valid_from", LocalDate.class));
-        dostep.setValidUntil(wynik.getObject("valid_until", LocalDate.class));
-        dostep.setPassenger(pasazer);
+        LoungeAccess access = new LoungeAccess();
+        access.setAccessId(resultSet.getInt("access_id"));
+        access.setAccessType(resultSet.getString("access_type"));
+        access.setValidFrom(resultSet.getObject("valid_from", LocalDate.class));
+        access.setValidUntil(resultSet.getObject("valid_until", LocalDate.class));
+        access.setPassenger(passenger);
 
         Terminal terminal = new Terminal();
-        terminal.setTerminalId(wynik.getInt("terminal_id"));
-        terminal.setName(wynik.getString("terminal_name"));
-        terminal.setTerminalType(wynik.getString("terminal_type"));
-        terminal.setStatus(wynik.getString("terminal_status"));
+        terminal.setTerminalId(resultSet.getInt("terminal_id"));
+        terminal.setName(resultSet.getString("terminal_name"));
+        terminal.setTerminalType(resultSet.getString("terminal_type"));
+        terminal.setStatus(resultSet.getString("terminal_status"));
 
-        Lounge salonik = new Lounge();
-        salonik.setLoungeId(wynik.getInt("lounge_id"));
-        salonik.setName(wynik.getString("lounge_name"));
-        salonik.setCapacity(wynik.getObject("capacity", Integer.class));
-        salonik.setTerminal(terminal);
+        Lounge lounge = new Lounge();
+        lounge.setLoungeId(resultSet.getInt("lounge_id"));
+        lounge.setName(resultSet.getString("lounge_name"));
+        lounge.setCapacity(resultSet.getObject("capacity", Integer.class));
+        lounge.setTerminal(terminal);
 
-        LoungeVisit wizyta = new LoungeVisit();
-        wizyta.setVisitId(wynik.getInt("visit_id"));
-        wizyta.setAccess(dostep);
-        wizyta.setLounge(salonik);
-        wizyta.setEntryTime(
-                FlightRepository.odczytajCzas(wynik, "entry_time")
+        LoungeVisit visit = new LoungeVisit();
+        visit.setVisitId(resultSet.getInt("visit_id"));
+        visit.setAccess(access);
+        visit.setLounge(lounge);
+        visit.setEntryTime(
+                FlightRepository.readInstant(resultSet, "entry_time")
         );
-        wizyta.setExitTime(
-                FlightRepository.odczytajCzas(wynik, "exit_time")
+        visit.setExitTime(
+                FlightRepository.readInstant(resultSet, "exit_time")
         );
 
-        return wizyta;
+        return visit;
     };
 
     public List<LoungeVisit> findAll() {
@@ -100,91 +100,91 @@ public class LoungeVisitRepository {
                 id
         ).stream().findFirst().orElseThrow(
                 () -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono wizyty"
+                        HttpStatus.NOT_FOUND, "Visit not found"
                 )
         );
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public LoungeVisit save(LoungeVisit wizyta) {
-        if (wizyta.getVisitId() != null) {
-            blad("Nie podawaj visitId");
+    public LoungeVisit save(LoungeVisit visit) {
+        if (visit.getVisitId() != null) {
+            badRequest("Do not provide visitId");
         }
 
-        if (wizyta.getAccess() == null
-                || wizyta.getAccess().getAccessId() == null
-                || wizyta.getLounge() == null
-                || wizyta.getLounge().getLoungeId() == null) {
-            blad("Podaj access.accessId i lounge.loungeId");
+        if (visit.getAccess() == null
+                || visit.getAccess().getAccessId() == null
+                || visit.getLounge() == null
+                || visit.getLounge().getLoungeId() == null) {
+            badRequest("Provide access.accessId and lounge.loungeId");
         }
 
-        if (wizyta.getEntryTime() == null) {
-            blad("Podaj entryTime");
+        if (visit.getEntryTime() == null) {
+            badRequest("Provide entryTime");
         }
 
-        if (wizyta.getExitTime() != null
-                && wizyta.getExitTime().isBefore(wizyta.getEntryTime())) {
-            blad("Wyjscie nie moze byc przed wejsciem");
+        if (visit.getExitTime() != null
+                && visit.getExitTime().isBefore(visit.getEntryTime())) {
+            badRequest("Exit must not be before entry");
         }
 
-        Integer dostepId = wizyta.getAccess().getAccessId();
-        Integer salonikId = wizyta.getLounge().getLoungeId();
+        Integer accessId = visit.getAccess().getAccessId();
+        Integer loungeId = visit.getLounge().getLoungeId();
 
-        List<Integer> dostepy = jdbcTemplate.query(
+        List<Integer> accessIds = jdbcTemplate.query(
                 """
                 SELECT access_id FROM lounge_access
                 WHERE access_id = ? FOR UPDATE
                 """,
-                (wynik, numer) -> wynik.getInt("access_id"),
-                dostepId
+                (resultSet, rowNumber) -> resultSet.getInt("access_id"),
+                accessId
         );
 
-        if (dostepy.isEmpty()) {
-            blad("Nie istnieje wskazane uprawnienie");
+        if (accessIds.isEmpty()) {
+            badRequest("The specified access entitlement does not exist");
         }
 
-        zablokujSalonik(salonikId);
+        lockLounge(loungeId);
 
-        LocalDate[] okres = jdbcTemplate.queryForObject(
+        LocalDate[] validityPeriod = jdbcTemplate.queryForObject(
                 """
                 SELECT valid_from, valid_until
                 FROM lounge_access WHERE access_id = ?
                 """,
-                (wynik, numer) -> new LocalDate[]{
-                        wynik.getObject("valid_from", LocalDate.class),
-                        wynik.getObject("valid_until", LocalDate.class)
+                (resultSet, rowNumber) -> new LocalDate[]{
+                        resultSet.getObject("valid_from", LocalDate.class),
+                        resultSet.getObject("valid_until", LocalDate.class)
                 },
-                dostepId
+                accessId
         );
 
-        LocalDate dzienWejscia = wizyta.getEntryTime()
+        LocalDate entryDate = visit.getEntryTime()
                 .atOffset(ZoneOffset.UTC).toLocalDate();
 
-        if (okres == null
-                || dzienWejscia.isBefore(okres[0])
-                || dzienWejscia.isAfter(okres[1])) {
-            blad("Uprawnienie nie jest wazne w dniu wejscia");
+        if (validityPeriod == null
+                || entryDate.isBefore(validityPeriod[0])
+                || entryDate.isAfter(validityPeriod[1])) {
+            badRequest("The access entitlement is not valid on the entry date");
         }
 
-        if (wizyta.getExitTime() == null) {
+        if (visit.getExitTime() == null) {
             Integer limit = jdbcTemplate.queryForObject(
                     "SELECT capacity FROM lounges WHERE lounge_id = ?",
                     Integer.class,
-                    salonikId
+                    loungeId
             );
 
-            Long zajete = jdbcTemplate.queryForObject(
+            Long occupied = jdbcTemplate.queryForObject(
                     """
                     SELECT COUNT(*) FROM lounge_visits
                     WHERE lounge_id = ? AND exit_time IS NULL
                     """,
                     Long.class,
-                    salonikId
+                    loungeId
             );
 
-            if (limit != null && zajete != null && zajete >= limit) {
+            if (limit != null && occupied != null && occupied >= limit) {
                 throw new ResponseStatusException(
-                        HttpStatus.CONFLICT, "Salonik jest pelny"
+                        HttpStatus.CONFLICT, "The lounge is full"
                 );
             }
         }
@@ -195,29 +195,29 @@ public class LoungeVisitRepository {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     sql, Statement.RETURN_GENERATED_KEYS
             );
 
-            zapytanie.setInt(1, dostepId);
-            zapytanie.setInt(2, salonikId);
-            FlightRepository.ustawCzas(
-                    zapytanie, 3, wizyta.getEntryTime()
+            statement.setInt(1, accessId);
+            statement.setInt(2, loungeId);
+            FlightRepository.setInstant(
+                    statement, 3, visit.getEntryTime()
             );
-            FlightRepository.ustawCzas(
-                    zapytanie, 4, wizyta.getExitTime()
+            FlightRepository.setInstant(
+                    statement, 4, visit.getExitTime()
             );
 
-            return zapytanie;
-        }, klucz);
+            return statement;
+        }, keyHolder);
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID wizyty");
+            throw new IllegalStateException("The database did not return the generated visit ID");
         }
 
         return findById(id.intValue());
@@ -226,76 +226,76 @@ public class LoungeVisitRepository {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public LoungeVisit closeVisit(Integer visitId, Instant exitTime) {
         if (exitTime == null) {
-            blad("Podaj exitTime");
+            badRequest("Provide exitTime");
         }
 
-        List<Integer> saloniki = jdbcTemplate.query(
+        List<Integer> loungeIds = jdbcTemplate.query(
                 "SELECT lounge_id FROM lounge_visits WHERE visit_id = ?",
-                (wynik, numer) -> wynik.getInt("lounge_id"),
+                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"),
                 visitId
         );
 
-        if (saloniki.isEmpty()) {
+        if (loungeIds.isEmpty()) {
             throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono wizyty"
+                    HttpStatus.NOT_FOUND, "Visit not found"
             );
         }
 
-        zablokujSalonik(saloniki.getFirst());
+        lockLounge(loungeIds.getFirst());
 
-        List<Integer> wizyty = jdbcTemplate.query(
+        List<Integer> visitIds = jdbcTemplate.query(
                 """
                 SELECT visit_id FROM lounge_visits
                 WHERE visit_id = ? FOR UPDATE
                 """,
-                (wynik, numer) -> wynik.getInt("visit_id"),
+                (resultSet, rowNumber) -> resultSet.getInt("visit_id"),
                 visitId
         );
 
-        if (wizyty.isEmpty()) {
+        if (visitIds.isEmpty()) {
             throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono wizyty"
+                    HttpStatus.NOT_FOUND, "Visit not found"
             );
         }
 
-        LoungeVisit wizyta = findById(visitId);
+        LoungeVisit visit = findById(visitId);
 
-        if (wizyta.getExitTime() != null) {
+        if (visit.getExitTime() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Wizyta jest juz zamknieta"
+                    HttpStatus.CONFLICT, "The visit is already closed"
             );
         }
 
-        if (exitTime.isBefore(wizyta.getEntryTime())) {
-            blad("Wyjscie nie moze byc przed wejsciem");
+        if (exitTime.isBefore(visit.getEntryTime())) {
+            badRequest("Exit must not be before entry");
         }
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     "UPDATE lounge_visits SET exit_time = ? WHERE visit_id = ?"
             );
 
-            FlightRepository.ustawCzas(zapytanie, 1, exitTime);
-            zapytanie.setInt(2, visitId);
-            return zapytanie;
+            FlightRepository.setInstant(statement, 1, exitTime);
+            statement.setInt(2, visitId);
+            return statement;
         });
 
         return findById(visitId);
     }
 
-    private void zablokujSalonik(Integer id) {
-        List<Integer> saloniki = jdbcTemplate.query(
+    private void lockLounge(Integer id) {
+        List<Integer> loungeIds = jdbcTemplate.query(
                 "SELECT lounge_id FROM lounges WHERE lounge_id = ? FOR UPDATE",
-                (wynik, numer) -> wynik.getInt("lounge_id"),
+                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"),
                 id
         );
 
-        if (saloniki.isEmpty()) {
-            blad("Nie istnieje wskazany salonik");
+        if (loungeIds.isEmpty()) {
+            badRequest("The specified lounge does not exist");
         }
     }
 
-    private static void blad(String opis) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, opis);
+    private static void badRequest(String message) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

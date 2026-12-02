@@ -26,56 +26,56 @@ public class CertificateRepository {
                 FROM certificates
                 """;
 
-        return jdbcTemplate.query(sql, (wynik, numerWiersza) -> {
-            Certificate certyfikat = new Certificate();
-            certyfikat.setCertificateId(wynik.getInt("certificate_id"));
-            certyfikat.setName(wynik.getString("name"));
-            return certyfikat;
+        return jdbcTemplate.query(sql, (resultSet, rowNumber) -> {
+            Certificate certificate = new Certificate();
+            certificate.setCertificateId(resultSet.getInt("certificate_id"));
+            certificate.setName(resultSet.getString("name"));
+            return certificate;
         });
     }
 
-    public Certificate save(Certificate certyfikat) {
-        if (certyfikat.getCertificateId() != null) {
+    public Certificate save(Certificate certificate) {
+        if (certificate.getCertificateId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie podawaj certificateId"
+                    HttpStatus.BAD_REQUEST, "Do not provide certificateId"
             );
         }
 
-        if (certyfikat.getName() == null
-                || certyfikat.getName().isBlank()
-                || certyfikat.getName().length() > 250) {
+        if (certificate.getName() == null
+                || certificate.getName().isBlank()
+                || certificate.getName().length() > 250) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Podaj nazwę certyfikatu o długości do 250 znaków"
+                    "Provide a certificate name of up to 250 characters"
             );
         }
 
         String sql = "INSERT INTO certificates (name) VALUES (?)";
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
-                zapytanie.setString(1, certyfikat.getName());
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                statement.setString(1, certificate.getName());
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Certyfikat o tej nazwie już istnieje",
-                    blad
+                    "A certificate with this name already exists",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwróciła ID certyfikatu");
+            throw new IllegalStateException("The database did not return the generated certificate ID");
         }
 
-        certyfikat.setCertificateId(id.intValue());
-        return certyfikat;
+        certificate.setCertificateId(id.intValue());
+        return certificate;
     }
 }

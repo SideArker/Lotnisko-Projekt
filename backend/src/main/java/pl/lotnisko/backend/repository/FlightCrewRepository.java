@@ -27,7 +27,7 @@ public class FlightCrewRepository {
     }
 
     private static final String SELECT =
-            "SELECT " + FlightRepository.KOLUMNY + """
+            "SELECT " + FlightRepository.COLUMNS + """
             , fc.flight_crew_id, fc.role, fc.duty_start, fc.duty_end,
               fc.status AS crew_status,
               e.employee_id, e.first_name, e.last_name,
@@ -41,61 +41,61 @@ public class FlightCrewRepository {
               ec.country_code AS employee_country_code,
               ec.name AS employee_country_name,
               ec.phone_prefix AS employee_country_phone
-            """ + FlightRepository.TABELE + """
+            """ + FlightRepository.FROM_CLAUSE + """
              JOIN flight_crew fc ON fc.flight_id = f.flight_id
              JOIN employees e ON e.employee_id = fc.employee_id
              LEFT JOIN airlines ea ON ea.airline_id = e.airline_id
              LEFT JOIN countries ec ON ec.country_code = ea.country_code
             """;
 
-    private final RowMapper<FlightCrew> mapper = (wynik, numer) -> {
-        Employee pracownik = new Employee();
-        pracownik.setEmployeeId(wynik.getInt("employee_id"));
-        pracownik.setFirstName(wynik.getString("first_name"));
-        pracownik.setLastName(wynik.getString("last_name"));
-        pracownik.setPosition(wynik.getString("position"));
-        pracownik.setPhoneNumber(wynik.getString("employee_phone"));
-        pracownik.setEmail(wynik.getString("employee_email"));
-        pracownik.setDateOfBirth(
-                wynik.getObject("date_of_birth", LocalDate.class)
+    private final RowMapper<FlightCrew> mapper = (resultSet, rowNumber) -> {
+        Employee employee = new Employee();
+        employee.setEmployeeId(resultSet.getInt("employee_id"));
+        employee.setFirstName(resultSet.getString("first_name"));
+        employee.setLastName(resultSet.getString("last_name"));
+        employee.setPosition(resultSet.getString("position"));
+        employee.setPhoneNumber(resultSet.getString("employee_phone"));
+        employee.setEmail(resultSet.getString("employee_email"));
+        employee.setDateOfBirth(
+                resultSet.getObject("date_of_birth", LocalDate.class)
         );
-        pracownik.setDateOfEmployment(
-                wynik.getObject("date_of_employment", LocalDate.class)
+        employee.setDateOfEmployment(
+                resultSet.getObject("date_of_employment", LocalDate.class)
         );
 
-        Integer liniaId = wynik.getObject(
+        Integer airlineId = resultSet.getObject(
                 "employee_airline_id", Integer.class
         );
 
-        if (liniaId != null) {
-            Airline linia = new Airline();
-            linia.setAirlineId(liniaId);
-            linia.setIataCode(wynik.getString("employee_airline_iata"));
-            linia.setIcaoCode(wynik.getString("employee_airline_icao"));
-            linia.setName(wynik.getString("employee_airline_name"));
-            linia.setEmergencyPhoneNumber(
-                    wynik.getString("employee_airline_phone")
+        if (airlineId != null) {
+            Airline airline = new Airline();
+            airline.setAirlineId(airlineId);
+            airline.setIataCode(resultSet.getString("employee_airline_iata"));
+            airline.setIcaoCode(resultSet.getString("employee_airline_icao"));
+            airline.setName(resultSet.getString("employee_airline_name"));
+            airline.setEmergencyPhoneNumber(
+                    resultSet.getString("employee_airline_phone")
             );
-            linia.setCountry(
-                    FlightRepository.odczytajKraj(wynik, "employee_country_")
+            airline.setCountry(
+                    FlightRepository.mapCountry(resultSet, "employee_country_")
             );
-            pracownik.setAirline(linia);
+            employee.setAirline(airline);
         }
 
-        FlightCrew przydzial = new FlightCrew();
-        przydzial.setFlightCrewId(wynik.getInt("flight_crew_id"));
-        przydzial.setFlight(FlightRepository.odczytajLot(wynik));
-        przydzial.setEmployee(pracownik);
-        przydzial.setRole(wynik.getString("role"));
-        przydzial.setDutyStart(
-                FlightRepository.odczytajCzas(wynik, "duty_start")
+        FlightCrew assignment = new FlightCrew();
+        assignment.setFlightCrewId(resultSet.getInt("flight_crew_id"));
+        assignment.setFlight(FlightRepository.mapFlight(resultSet));
+        assignment.setEmployee(employee);
+        assignment.setRole(resultSet.getString("role"));
+        assignment.setDutyStart(
+                FlightRepository.readInstant(resultSet, "duty_start")
         );
-        przydzial.setDutyEnd(
-                FlightRepository.odczytajCzas(wynik, "duty_end")
+        assignment.setDutyEnd(
+                FlightRepository.readInstant(resultSet, "duty_end")
         );
-        przydzial.setStatus(wynik.getString("crew_status"));
+        assignment.setStatus(resultSet.getString("crew_status"));
 
-        return przydzial;
+        return assignment;
     };
 
     public List<FlightCrew> findAll() {
@@ -103,69 +103,69 @@ public class FlightCrewRepository {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public FlightCrew save(FlightCrew przydzial) {
-        if (przydzial.getFlightCrewId() != null) {
-            blad("Nie podawaj flightCrewId");
+    public FlightCrew save(FlightCrew assignment) {
+        if (assignment.getFlightCrewId() != null) {
+            badRequest("Do not provide flightCrewId");
         }
 
-        if (przydzial.getFlight() == null
-                || przydzial.getFlight().getFlightId() == null
-                || przydzial.getEmployee() == null
-                || przydzial.getEmployee().getEmployeeId() == null) {
-            blad("Podaj flight.flightId i employee.employeeId");
+        if (assignment.getFlight() == null
+                || assignment.getFlight().getFlightId() == null
+                || assignment.getEmployee() == null
+                || assignment.getEmployee().getEmployeeId() == null) {
+            badRequest("Provide flight.flightId and employee.employeeId");
         }
 
-        if (przydzial.getRole() == null
+        if (assignment.getRole() == null
                 || !List.of(
                 "captain", "first_officer", "cabin_crew", "ground_staff"
-        ).contains(przydzial.getRole())) {
-            blad("Niepoprawna rola");
+        ).contains(assignment.getRole())) {
+            badRequest("Invalid crew role");
         }
 
-        if (przydzial.getDutyStart() == null
-                || przydzial.getDutyEnd() == null
-                || !przydzial.getDutyEnd().isAfter(przydzial.getDutyStart())) {
-            blad("Koniec dyzuru musi byc pozniej niz poczatek");
+        if (assignment.getDutyStart() == null
+                || assignment.getDutyEnd() == null
+                || !assignment.getDutyEnd().isAfter(assignment.getDutyStart())) {
+            badRequest("Duty end must be after duty start");
         }
 
-        if (przydzial.getStatus() == null) {
-            przydzial.setStatus("assigned");
+        if (assignment.getStatus() == null) {
+            assignment.setStatus("assigned");
         }
 
         if (!List.of(
                 "assigned", "confirmed", "completed", "cancelled"
-        ).contains(przydzial.getStatus())) {
-            blad("Niepoprawny status przydzialu");
+        ).contains(assignment.getStatus())) {
+            badRequest("Invalid crew assignment status");
         }
 
-        Integer lotId = przydzial.getFlight().getFlightId();
-        Integer pracownikId = przydzial.getEmployee().getEmployeeId();
+        Integer flightId = assignment.getFlight().getFlightId();
+        Integer employeeId = assignment.getEmployee().getEmployeeId();
 
-        List<Integer> loty = jdbcTemplate.query(
+        List<Integer> flightIds = jdbcTemplate.query(
                 "SELECT flight_id FROM flights WHERE flight_id = ? FOR UPDATE",
-                (wynik, numer) -> wynik.getInt("flight_id"),
-                lotId
+                (resultSet, rowNumber) -> resultSet.getInt("flight_id"),
+                flightId
         );
 
-        if (loty.isEmpty()) {
-            blad("Nie istnieje wskazany lot");
+        if (flightIds.isEmpty()) {
+            badRequest("The specified flight does not exist");
         }
 
-        List<Integer> pracownicy = jdbcTemplate.query(
+        List<Integer> employeeIds = jdbcTemplate.query(
                 """
                 SELECT employee_id FROM employees
                 WHERE employee_id = ? FOR UPDATE
                 """,
-                (wynik, numer) -> wynik.getInt("employee_id"),
-                pracownikId
+                (resultSet, rowNumber) -> resultSet.getInt("employee_id"),
+                employeeId
         );
 
-        if (pracownicy.isEmpty()) {
-            blad("Nie istnieje wskazany pracownik");
+        if (employeeIds.isEmpty()) {
+            badRequest("The specified employee does not exist");
         }
 
-        if (!"ground_staff".equals(przydzial.getRole())) {
-            Integer zgodneLinie = jdbcTemplate.queryForObject(
+        if (!"ground_staff".equals(assignment.getRole())) {
+            Integer matchingAirlines = jdbcTemplate.queryForObject(
                     """
                     SELECT COUNT(*)
                     FROM employees e
@@ -175,17 +175,17 @@ public class FlightCrewRepository {
                       AND e.airline_id = a.airline_id
                     """,
                     Integer.class,
-                    lotId,
-                    pracownikId
+                    flightId,
+                    employeeId
             );
 
-            if (zgodneLinie == null || zgodneLinie == 0) {
-                blad("Zaloga lotnicza musi nalezec do linii samolotu");
+            if (matchingAirlines == null || matchingAirlines == 0) {
+                badRequest("Flight crew must belong to the aircraft airline");
             }
         }
 
-        if (!"cancelled".equals(przydzial.getStatus())) {
-            Integer kolizje = jdbcTemplate.queryForObject(
+        if (!"cancelled".equals(assignment.getStatus())) {
+            Integer overlapCount = jdbcTemplate.queryForObject(
                     """
                     SELECT COUNT(*) FROM flight_crew
                     WHERE employee_id = ?
@@ -194,19 +194,19 @@ public class FlightCrewRepository {
                       AND duty_end > ?
                     """,
                     Integer.class,
-                    pracownikId,
+                    employeeId,
                     LocalDateTime.ofInstant(
-                            przydzial.getDutyEnd(), ZoneOffset.UTC
+                            assignment.getDutyEnd(), ZoneOffset.UTC
                     ),
                     LocalDateTime.ofInstant(
-                            przydzial.getDutyStart(), ZoneOffset.UTC
+                            assignment.getDutyStart(), ZoneOffset.UTC
                     )
             );
 
-            if (kolizje != null && kolizje > 0) {
+            if (overlapCount != null && overlapCount > 0) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
-                        "Pracownik ma juz nakladajacy sie dyzur"
+                        "The employee already has an overlapping duty"
                 );
             }
         }
@@ -217,39 +217,39 @@ public class FlightCrewRepository {
                 VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
 
-                zapytanie.setInt(1, lotId);
-                zapytanie.setInt(2, pracownikId);
-                zapytanie.setString(3, przydzial.getRole());
-                FlightRepository.ustawCzas(
-                        zapytanie, 4, przydzial.getDutyStart()
+                statement.setInt(1, flightId);
+                statement.setInt(2, employeeId);
+                statement.setString(3, assignment.getRole());
+                FlightRepository.setInstant(
+                        statement, 4, assignment.getDutyStart()
                 );
-                FlightRepository.ustawCzas(
-                        zapytanie, 5, przydzial.getDutyEnd()
+                FlightRepository.setInstant(
+                        statement, 5, assignment.getDutyEnd()
                 );
-                zapytanie.setString(6, przydzial.getStatus());
+                statement.setString(6, assignment.getStatus());
 
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Pracownik jest juz przypisany do tego lotu",
-                    blad
+                    "The employee is already assigned to this flight",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID przydzialu");
+            throw new IllegalStateException("The database did not return the generated crew assignment ID");
         }
 
         return jdbcTemplate.queryForObject(
@@ -259,7 +259,7 @@ public class FlightCrewRepository {
         );
     }
 
-    private static void blad(String opis) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, opis);
+    private static void badRequest(String message) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

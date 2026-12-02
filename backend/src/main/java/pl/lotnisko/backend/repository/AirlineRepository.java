@@ -21,31 +21,31 @@ public class AirlineRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    static final String KOLUMNY = """
+    static final String COLUMNS = """
             a.airline_id, a.iata_code, a.icao_code,
             a.name AS airline_name, a.emergency_phone_number,
             c.country_code, c.name AS country_name, c.phone_prefix
             """;
 
-    static final RowMapper<Airline> MAPPER = (wynik, numerWiersza) -> {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString("country_code"));
-        kraj.setName(wynik.getString("country_name"));
-        kraj.setPhonePrefix(wynik.getString("phone_prefix"));
+    static final RowMapper<Airline> MAPPER = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("country_name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
 
-        Airline linia = new Airline();
-        linia.setAirlineId(wynik.getInt("airline_id"));
-        linia.setIataCode(wynik.getString("iata_code"));
-        linia.setIcaoCode(wynik.getString("icao_code"));
-        linia.setName(wynik.getString("airline_name"));
-        linia.setEmergencyPhoneNumber(
-                wynik.getString("emergency_phone_number")
+        Airline airline = new Airline();
+        airline.setAirlineId(resultSet.getInt("airline_id"));
+        airline.setIataCode(resultSet.getString("iata_code"));
+        airline.setIcaoCode(resultSet.getString("icao_code"));
+        airline.setName(resultSet.getString("airline_name"));
+        airline.setEmergencyPhoneNumber(
+                resultSet.getString("emergency_phone_number")
         );
-        linia.setCountry(kraj);
-        return linia;
+        airline.setCountry(country);
+        return airline;
     };
 
-    private static final String SELECT = "SELECT " + KOLUMNY + """
+    private static final String SELECT = "SELECT " + COLUMNS + """
              FROM airlines a
              JOIN countries c ON c.country_code = a.country_code
             """;
@@ -54,50 +54,50 @@ public class AirlineRepository {
         return jdbcTemplate.query(SELECT, MAPPER);
     }
 
-    public Airline save(Airline linia) {
-        if (linia.getAirlineId() != null) {
+    public Airline save(Airline airline) {
+        if (airline.getAirlineId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie podawaj airlineId"
+                    HttpStatus.BAD_REQUEST, "Do not provide airlineId"
             );
         }
 
-        if (linia.getCountry() == null
-                || linia.getCountry().getCountryCode() == null) {
+        if (airline.getCountry() == null
+                || airline.getCountry().getCountryCode() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj country.countryCode"
+                    HttpStatus.BAD_REQUEST, "Provide country.countryCode"
             );
         }
 
-        String kod = linia.getCountry().getCountryCode();
+        String countryCode = airline.getCountry().getCountryCode();
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM countries WHERE country_code = ?",
-                Integer.class, kod
+                Integer.class, countryCode
         );
 
-        if (liczba == null || liczba == 0) {
+        if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie istnieje wskazany kraj"
+                    HttpStatus.BAD_REQUEST, "The specified country does not exist"
             );
         }
 
-        if (linia.getIataCode() == null
-                || !linia.getIataCode().matches("[A-Z0-9]{2}")
-                || linia.getIcaoCode() == null
-                || !linia.getIcaoCode().matches("[A-Z]{3}")) {
+        if (airline.getIataCode() == null
+                || !airline.getIataCode().matches("[A-Z0-9]{2}")
+                || airline.getIcaoCode() == null
+                || !airline.getIcaoCode().matches("[A-Z]{3}")) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "IATA: 2 wielkie litery lub cyfry; ICAO: 3 wielkie litery"
+                    "IATA must contain 2 uppercase letters or digits; ICAO must contain 3 uppercase letters"
             );
         }
 
-        if (linia.getName() == null || linia.getName().isBlank()
-                || linia.getEmergencyPhoneNumber() == null
-                || linia.getEmergencyPhoneNumber().isBlank()
-                || linia.getEmergencyPhoneNumber().length() > 20) {
+        if (airline.getName() == null || airline.getName().isBlank()
+                || airline.getEmergencyPhoneNumber() == null
+                || airline.getEmergencyPhoneNumber().isBlank()
+                || airline.getEmergencyPhoneNumber().length() > 20) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Podaj nazwę i telefon o długości do 20 znaków"
+                    "Provide a name and a phone number of up to 20 characters"
             );
         }
 
@@ -107,23 +107,23 @@ public class AirlineRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     sql, Statement.RETURN_GENERATED_KEYS
             );
-            zapytanie.setString(1, linia.getIataCode());
-            zapytanie.setString(2, linia.getIcaoCode());
-            zapytanie.setString(3, linia.getName());
-            zapytanie.setString(4, linia.getEmergencyPhoneNumber());
-            zapytanie.setString(5, kod);
-            return zapytanie;
-        }, klucz);
+            statement.setString(1, airline.getIataCode());
+            statement.setString(2, airline.getIcaoCode());
+            statement.setString(3, airline.getName());
+            statement.setString(4, airline.getEmergencyPhoneNumber());
+            statement.setString(5, countryCode);
+            return statement;
+        }, keyHolder);
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwróciła ID linii");
+            throw new IllegalStateException("The database did not return the generated airline ID");
         }
 
         return jdbcTemplate.queryForObject(

@@ -34,27 +34,27 @@ public class LoyaltyProgramRepository {
             JOIN countries c ON c.country_code = p.citizenship_country_code
             """;
 
-    private final RowMapper<LoyaltyProgram> mapper = (wynik, numer) -> {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString("country_code"));
-        kraj.setName(wynik.getString("country_name"));
-        kraj.setPhonePrefix(wynik.getString("phone_prefix"));
+    private final RowMapper<LoyaltyProgram> mapper = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("country_name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
 
-        Passenger pasazer = new Passenger();
-        pasazer.setPassengerId(wynik.getInt("passenger_id"));
-        pasazer.setFirstName(wynik.getString("first_name"));
-        pasazer.setLastName(wynik.getString("last_name"));
-        pasazer.setPhoneNumber(wynik.getString("phone_number"));
-        pasazer.setEmail(wynik.getString("email"));
-        pasazer.setCitizenshipCountry(kraj);
+        Passenger passenger = new Passenger();
+        passenger.setPassengerId(resultSet.getInt("passenger_id"));
+        passenger.setFirstName(resultSet.getString("first_name"));
+        passenger.setLastName(resultSet.getString("last_name"));
+        passenger.setPhoneNumber(resultSet.getString("phone_number"));
+        passenger.setEmail(resultSet.getString("email"));
+        passenger.setCitizenshipCountry(country);
 
-        LoyaltyProgram karta = new LoyaltyProgram();
-        karta.setLoyaltyId(wynik.getInt("loyalty_id"));
-        karta.setPoints(wynik.getInt("points"));
-        karta.setCardNumber(wynik.getString("card_number"));
-        karta.setPassenger(pasazer);
+        LoyaltyProgram card = new LoyaltyProgram();
+        card.setLoyaltyId(resultSet.getInt("loyalty_id"));
+        card.setPoints(resultSet.getInt("points"));
+        card.setCardNumber(resultSet.getString("card_number"));
+        card.setPassenger(passenger);
 
-        return karta;
+        return card;
     };
 
     public List<LoyaltyProgram> findAll() {
@@ -62,40 +62,40 @@ public class LoyaltyProgramRepository {
     }
 
     @Transactional
-    public LoyaltyProgram save(LoyaltyProgram karta) {
-        if (karta.getLoyaltyId() != null) {
-            blad("Nie podawaj loyaltyId");
+    public LoyaltyProgram save(LoyaltyProgram card) {
+        if (card.getLoyaltyId() != null) {
+            badRequest("Do not provide loyaltyId");
         }
 
-        if (karta.getPassenger() == null
-                || karta.getPassenger().getPassengerId() == null) {
-            blad("Podaj passenger.passengerId");
+        if (card.getPassenger() == null
+                || card.getPassenger().getPassengerId() == null) {
+            badRequest("Provide passenger.passengerId");
         }
 
-        if (karta.getCardNumber() == null
-                || karta.getCardNumber().isBlank()
-                || karta.getCardNumber().length() > 255) {
-            blad("Podaj numer karty do 255 znakow");
+        if (card.getCardNumber() == null
+                || card.getCardNumber().isBlank()
+                || card.getCardNumber().length() > 255) {
+            badRequest("Provide a card number of up to 255 characters");
         }
 
-        if (karta.getPoints() == null) {
-            karta.setPoints(0);
+        if (card.getPoints() == null) {
+            card.setPoints(0);
         }
 
-        if (karta.getPoints() < 0) {
-            blad("Liczba punktow nie moze byc ujemna");
+        if (card.getPoints() < 0) {
+            badRequest("Points must not be negative");
         }
 
-        Integer pasazerId = karta.getPassenger().getPassengerId();
+        Integer passengerId = card.getPassenger().getPassengerId();
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM passengers WHERE passenger_id = ?",
                 Integer.class,
-                pasazerId
+                passengerId
         );
 
-        if (liczba == null || liczba == 0) {
-            blad("Nie istnieje wskazany pasazer");
+        if (count == null || count == 0) {
+            badRequest("The specified passenger does not exist");
         }
 
         String sql = """
@@ -103,32 +103,32 @@ public class LoyaltyProgramRepository {
                 VALUES (?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
 
-                zapytanie.setInt(1, pasazerId);
-                zapytanie.setInt(2, karta.getPoints());
-                zapytanie.setString(3, karta.getCardNumber());
+                statement.setInt(1, passengerId);
+                statement.setInt(2, card.getPoints());
+                statement.setString(3, card.getCardNumber());
 
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Pasazer ma juz karte albo numer karty jest zajety",
-                    blad
+                    "The passenger already has a card or the card number is already in use",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID karty");
+            throw new IllegalStateException("The database did not return the generated loyalty card ID");
         }
 
         return jdbcTemplate.queryForObject(
@@ -138,7 +138,7 @@ public class LoyaltyProgramRepository {
         );
     }
 
-    private static void blad(String opis) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, opis);
+    private static void badRequest(String message) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

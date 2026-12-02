@@ -24,84 +24,84 @@ public class EmployeeRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    static final String KOLUMNY = """
+    static final String COLUMNS = """
             e.employee_id, e.first_name, e.last_name,
             e.`position`, e.phone_number AS employee_phone,
             e.email AS employee_email,
             e.date_of_birth, e.date_of_employment,
-            """ + AirlineRepository.KOLUMNY;
+            """ + AirlineRepository.COLUMNS;
 
-    static final String TABELE = """
+    static final String FROM_CLAUSE = """
              FROM employees e
              LEFT JOIN airlines a ON a.airline_id = e.airline_id
              LEFT JOIN countries c ON c.country_code = a.country_code
             """;
 
-    static final RowMapper<Employee> MAPPER = (wynik, numer) -> {
-        Employee pracownik = new Employee();
-        pracownik.setEmployeeId(wynik.getInt("employee_id"));
-        pracownik.setFirstName(wynik.getString("first_name"));
-        pracownik.setLastName(wynik.getString("last_name"));
-        pracownik.setPosition(wynik.getString("position"));
-        pracownik.setPhoneNumber(wynik.getString("employee_phone"));
-        pracownik.setEmail(wynik.getString("employee_email"));
-        pracownik.setDateOfBirth(
-                wynik.getObject("date_of_birth", LocalDate.class)
+    static final RowMapper<Employee> MAPPER = (resultSet, rowNumber) -> {
+        Employee employee = new Employee();
+        employee.setEmployeeId(resultSet.getInt("employee_id"));
+        employee.setFirstName(resultSet.getString("first_name"));
+        employee.setLastName(resultSet.getString("last_name"));
+        employee.setPosition(resultSet.getString("position"));
+        employee.setPhoneNumber(resultSet.getString("employee_phone"));
+        employee.setEmail(resultSet.getString("employee_email"));
+        employee.setDateOfBirth(
+                resultSet.getObject("date_of_birth", LocalDate.class)
         );
-        pracownik.setDateOfEmployment(
-                wynik.getObject("date_of_employment", LocalDate.class)
+        employee.setDateOfEmployment(
+                resultSet.getObject("date_of_employment", LocalDate.class)
         );
 
-        if (wynik.getObject("airline_id", Integer.class) != null) {
-            pracownik.setAirline(
-                    AirlineRepository.MAPPER.mapRow(wynik, numer)
+        if (resultSet.getObject("airline_id", Integer.class) != null) {
+            employee.setAirline(
+                    AirlineRepository.MAPPER.mapRow(resultSet, rowNumber)
             );
         }
 
-        return pracownik;
+        return employee;
     };
 
-    private static final String SELECT = "SELECT " + KOLUMNY + TABELE;
+    private static final String SELECT = "SELECT " + COLUMNS + FROM_CLAUSE;
 
     public List<Employee> findAll() {
         return jdbcTemplate.query(SELECT, MAPPER);
     }
 
     @Transactional
-    public Employee save(Employee pracownik) {
-        if (pracownik.getEmployeeId() != null) {
-            blad("Nie podawaj employeeId");
+    public Employee save(Employee employee) {
+        if (employee.getEmployeeId() != null) {
+            badRequest("Do not provide employeeId");
         }
 
-        sprawdzTekst(pracownik.getFirstName(), 100, "firstName");
-        sprawdzTekst(pracownik.getLastName(), 100, "lastName");
-        sprawdzTekst(pracownik.getPosition(), 100, "position");
-        sprawdzTekst(pracownik.getPhoneNumber(), 20, "phoneNumber");
-        sprawdzTekst(pracownik.getEmail(), 255, "email");
+        validateText(employee.getFirstName(), 100, "firstName");
+        validateText(employee.getLastName(), 100, "lastName");
+        validateText(employee.getPosition(), 100, "position");
+        validateText(employee.getPhoneNumber(), 20, "phoneNumber");
+        validateText(employee.getEmail(), 255, "email");
 
-        if (pracownik.getDateOfBirth() == null
-                || pracownik.getDateOfEmployment() == null
-                || !pracownik.getDateOfEmployment()
-                .isAfter(pracownik.getDateOfBirth())) {
-            blad("Data zatrudnienia musi byc pozniejsza od daty urodzenia");
+        if (employee.getDateOfBirth() == null
+                || employee.getDateOfEmployment() == null
+                || !employee.getDateOfEmployment()
+                .isAfter(employee.getDateOfBirth())) {
+            badRequest("The employment date must be after the date of birth");
         }
 
-        Integer liniaId = pracownik.getAirline() == null
-                ? null : pracownik.getAirline().getAirlineId();
+        Integer airlineId = employee.getAirline() == null
+                ? null : employee.getAirline().getAirlineId();
 
-        if (pracownik.getAirline() != null && liniaId == null) {
-            blad("Podaj airline.airlineId albo airline: null");
+        if (employee.getAirline() != null && airlineId == null) {
+            badRequest("Provide airline.airlineId or airline: null");
         }
 
-        if (liniaId != null) {
-            Integer liczba = jdbcTemplate.queryForObject(
+        if (airlineId != null) {
+            Integer count = jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM airlines WHERE airline_id = ?",
                     Integer.class,
-                    liniaId
+                    airlineId
             );
 
-            if (liczba == null || liczba == 0) {
-                blad("Nie istnieje wskazana linia lotnicza");
+            if (count == null || count == 0) {
+                badRequest("The specified airline does not exist");
             }
         }
 
@@ -113,42 +113,42 @@ public class EmployeeRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
 
-                if (liniaId == null) {
-                    zapytanie.setNull(1, Types.INTEGER);
+                if (airlineId == null) {
+                    statement.setNull(1, Types.INTEGER);
                 } else {
-                    zapytanie.setInt(1, liniaId);
+                    statement.setInt(1, airlineId);
                 }
 
-                zapytanie.setString(2, pracownik.getFirstName());
-                zapytanie.setString(3, pracownik.getLastName());
-                zapytanie.setString(4, pracownik.getPosition());
-                zapytanie.setString(5, pracownik.getPhoneNumber());
-                zapytanie.setString(6, pracownik.getEmail());
-                zapytanie.setObject(7, pracownik.getDateOfBirth());
-                zapytanie.setObject(8, pracownik.getDateOfEmployment());
+                statement.setString(2, employee.getFirstName());
+                statement.setString(3, employee.getLastName());
+                statement.setString(4, employee.getPosition());
+                statement.setString(5, employee.getPhoneNumber());
+                statement.setString(6, employee.getEmail());
+                statement.setObject(7, employee.getDateOfBirth());
+                statement.setObject(8, employee.getDateOfEmployment());
 
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Ten email pracownika jest juz uzywany",
-                    blad
+                    "This employee email address is already in use",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID pracownika");
+            throw new IllegalStateException("The database did not return the generated employee ID");
         }
 
         return jdbcTemplate.queryForObject(
@@ -158,13 +158,13 @@ public class EmployeeRepository {
         );
     }
 
-    private static void sprawdzTekst(String tekst, int limit, String pole) {
-        if (tekst == null || tekst.isBlank() || tekst.length() > limit) {
-            blad("Podaj " + pole + ", maksymalnie " + limit + " znakow");
+    private static void validateText(String text, int limit, String field) {
+        if (text == null || text.isBlank() || text.length() > limit) {
+            badRequest("Provide " + field + ", up to " + limit + " characters");
         }
     }
 
-    private static void blad(String opis) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, opis);
+    private static void badRequest(String message) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

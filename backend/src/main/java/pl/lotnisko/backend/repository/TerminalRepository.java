@@ -25,12 +25,12 @@ public class TerminalRepository {
                 FROM terminals
                 """;
 
-        return jdbcTemplate.query(sql, (wynik, numerWiersza) -> {
+        return jdbcTemplate.query(sql, (resultSet, rowNumber) -> {
             Terminal terminal = new Terminal();
-            terminal.setTerminalId(wynik.getInt("terminal_id"));
-            terminal.setName(wynik.getString("name"));
-            terminal.setTerminalType(wynik.getString("terminal_type"));
-            terminal.setStatus(wynik.getString("status"));
+            terminal.setTerminalId(resultSet.getInt("terminal_id"));
+            terminal.setName(resultSet.getString("name"));
+            terminal.setTerminalType(resultSet.getString("terminal_type"));
+            terminal.setStatus(resultSet.getString("status"));
             return terminal;
         });
     }
@@ -38,7 +38,7 @@ public class TerminalRepository {
     public Terminal save(Terminal terminal) {
         if (terminal.getTerminalId() != null) {
             throw new IllegalArgumentException(
-                    "Przy dodawaniu terminalu nie podawaj ID"
+                    "Do not provide terminalId when creating a terminal"
             );
         }
 
@@ -47,30 +47,30 @@ public class TerminalRepository {
             VALUES (?, ?, ?)
             """;
 
-        KeyHolder klucz = new GeneratedKeyHolder();
+        KeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            PreparedStatement zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
                     sql,
                     Statement.RETURN_GENERATED_KEYS
             );
 
-            zapytanie.setString(1, terminal.getName());
-            zapytanie.setString(2, terminal.getTerminalType());
-            zapytanie.setString(3, terminal.getStatus());
+            statement.setString(1, terminal.getName());
+            statement.setString(2, terminal.getTerminalType());
+            statement.setString(3, terminal.getStatus());
 
-            return zapytanie;
-        }, klucz);
+            return statement;
+        }, keyHolder);
 
-        Number noweId = klucz.getKey();
+        Number generatedId = keyHolder.getKey();
 
-        if (noweId == null) {
+        if (generatedId == null) {
             throw new IllegalStateException(
-                    "Baza nie zwróciła ID nowego terminalu"
+                    "The database did not return the generated terminal ID"
             );
         }
 
-        terminal.setTerminalId(noweId.intValue());
+        terminal.setTerminalId(generatedId.intValue());
         return terminal;
     }
 

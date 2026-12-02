@@ -29,68 +29,68 @@ public class AirportRepository {
             JOIN countries c ON c.country_code = a.country_code
             """;
 
-    private final RowMapper<Airport> mapper = (wynik, numerWiersza) -> {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString("country_code"));
-        kraj.setName(wynik.getString("country_name"));
-        kraj.setPhonePrefix(wynik.getString("phone_prefix"));
+    private final RowMapper<Airport> mapper = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("country_name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
 
-        Airport lotnisko = new Airport();
-        lotnisko.setAirportId(wynik.getInt("airport_id"));
-        lotnisko.setIataCode(wynik.getString("iata_code"));
-        lotnisko.setIcaoCode(wynik.getString("icao_code"));
-        lotnisko.setName(wynik.getString("airport_name"));
-        lotnisko.setCity(wynik.getString("city"));
-        lotnisko.setCountry(kraj);
-        return lotnisko;
+        Airport airport = new Airport();
+        airport.setAirportId(resultSet.getInt("airport_id"));
+        airport.setIataCode(resultSet.getString("iata_code"));
+        airport.setIcaoCode(resultSet.getString("icao_code"));
+        airport.setName(resultSet.getString("airport_name"));
+        airport.setCity(resultSet.getString("city"));
+        airport.setCountry(country);
+        return airport;
     };
 
     public List<Airport> findAll() {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    public Airport save(Airport lotnisko) {
-        if (lotnisko.getAirportId() != null) {
+    public Airport save(Airport airport) {
+        if (airport.getAirportId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Przy dodawaniu nie podawaj airportId"
+                    HttpStatus.BAD_REQUEST, "Do not provide airportId when creating an airport"
             );
         }
 
-        if (lotnisko.getCountry() == null
-                || lotnisko.getCountry().getCountryCode() == null) {
+        if (airport.getCountry() == null
+                || airport.getCountry().getCountryCode() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj country.countryCode"
+                    HttpStatus.BAD_REQUEST, "Provide country.countryCode"
             );
         }
 
-        String kodKraju = lotnisko.getCountry().getCountryCode();
+        String countryCode = airport.getCountry().getCountryCode();
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM countries WHERE country_code = ?",
                 Integer.class,
-                kodKraju
+                countryCode
         );
 
-        if (liczba == null || liczba == 0) {
+        if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie istnieje wskazany kraj"
+                    HttpStatus.BAD_REQUEST, "The specified country does not exist"
             );
         }
 
-        if (lotnisko.getIataCode() == null
-                || !lotnisko.getIataCode().matches("[A-Z]{3}")
-                || lotnisko.getIcaoCode() == null
-                || !lotnisko.getIcaoCode().matches("[A-Z]{4}")) {
+        if (airport.getIataCode() == null
+                || !airport.getIataCode().matches("[A-Z]{3}")
+                || airport.getIcaoCode() == null
+                || !airport.getIcaoCode().matches("[A-Z]{4}")) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Podaj IATA jako 3 i ICAO jako 4 wielkie litery"
+                    "IATA must contain 3 uppercase letters and ICAO must contain 4 uppercase letters"
             );
         }
 
-        if (lotnisko.getName() == null || lotnisko.getName().isBlank()
-                || lotnisko.getCity() == null || lotnisko.getCity().isBlank()) {
+        if (airport.getName() == null || airport.getName().isBlank()
+                || airport.getCity() == null || airport.getCity().isBlank()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj nazwę lotniska i miasto"
+                    HttpStatus.BAD_REQUEST, "Provide an airport name and city"
             );
         }
 
@@ -99,24 +99,24 @@ public class AirportRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     sql, Statement.RETURN_GENERATED_KEYS
             );
-            zapytanie.setString(1, lotnisko.getIataCode());
-            zapytanie.setString(2, lotnisko.getIcaoCode());
-            zapytanie.setString(3, lotnisko.getName());
-            zapytanie.setString(4, lotnisko.getCity());
-            zapytanie.setString(5, kodKraju);
-            return zapytanie;
-        }, klucz);
+            statement.setString(1, airport.getIataCode());
+            statement.setString(2, airport.getIcaoCode());
+            statement.setString(3, airport.getName());
+            statement.setString(4, airport.getCity());
+            statement.setString(5, countryCode);
+            return statement;
+        }, keyHolder);
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwróciła ID lotniska");
+            throw new IllegalStateException("The database did not return the generated airport ID");
         }
 
         return jdbcTemplate.queryForObject(

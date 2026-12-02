@@ -22,66 +22,66 @@ public class AircraftRepository {
 
     private static final String SELECT = """
             SELECT s.aircraft_id, s.model, s.registration, s.seats,
-            """ + AirlineRepository.KOLUMNY + """
+            """ + AirlineRepository.COLUMNS + """
              FROM aircraft s
              JOIN airlines a ON a.airline_id = s.airline_id
              JOIN countries c ON c.country_code = a.country_code
             """;
 
-    private final RowMapper<Aircraft> mapper = (wynik, numerWiersza) -> {
-        Aircraft samolot = new Aircraft();
-        samolot.setAircraftId(wynik.getInt("aircraft_id"));
-        samolot.setModel(wynik.getString("model"));
-        samolot.setRegistration(wynik.getString("registration"));
-        samolot.setSeats(wynik.getInt("seats"));
-        samolot.setAirline(
-                AirlineRepository.MAPPER.mapRow(wynik, numerWiersza)
+    private final RowMapper<Aircraft> mapper = (resultSet, rowNumber) -> {
+        Aircraft aircraft = new Aircraft();
+        aircraft.setAircraftId(resultSet.getInt("aircraft_id"));
+        aircraft.setModel(resultSet.getString("model"));
+        aircraft.setRegistration(resultSet.getString("registration"));
+        aircraft.setSeats(resultSet.getInt("seats"));
+        aircraft.setAirline(
+                AirlineRepository.MAPPER.mapRow(resultSet, rowNumber)
         );
-        return samolot;
+        return aircraft;
     };
 
     public List<Aircraft> findAll() {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    public Aircraft save(Aircraft samolot) {
-        if (samolot.getAircraftId() != null) {
+    public Aircraft save(Aircraft aircraft) {
+        if (aircraft.getAircraftId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie podawaj aircraftId"
+                    HttpStatus.BAD_REQUEST, "Do not provide aircraftId"
             );
         }
 
-        if (samolot.getAirline() == null
-                || samolot.getAirline().getAirlineId() == null) {
+        if (aircraft.getAirline() == null
+                || aircraft.getAirline().getAirlineId() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj airline.airlineId"
+                    HttpStatus.BAD_REQUEST, "Provide airline.airlineId"
             );
         }
 
-        Integer liniaId = samolot.getAirline().getAirlineId();
+        Integer airlineId = aircraft.getAirline().getAirlineId();
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM airlines WHERE airline_id = ?",
-                Integer.class, liniaId
+                Integer.class, airlineId
         );
 
-        if (liczba == null || liczba == 0) {
+        if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie istnieje wskazana linia"
+                    HttpStatus.BAD_REQUEST, "The specified airline does not exist"
             );
         }
 
-        if (samolot.getSeats() == null || samolot.getSeats() <= 0) {
+        if (aircraft.getSeats() == null || aircraft.getSeats() <= 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Liczba miejsc musi być dodatnia"
+                    HttpStatus.BAD_REQUEST, "The seat count must be positive"
             );
         }
 
-        if (samolot.getModel() == null || samolot.getModel().isBlank()
-                || samolot.getRegistration() == null
-                || samolot.getRegistration().isBlank()) {
+        if (aircraft.getModel() == null || aircraft.getModel().isBlank()
+                || aircraft.getRegistration() == null
+                || aircraft.getRegistration().isBlank()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj model i rejestrację"
+                    HttpStatus.BAD_REQUEST, "Provide an aircraft model and registration"
             );
         }
 
@@ -90,22 +90,22 @@ public class AircraftRepository {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     sql, Statement.RETURN_GENERATED_KEYS
             );
-            zapytanie.setInt(1, liniaId);
-            zapytanie.setString(2, samolot.getModel());
-            zapytanie.setString(3, samolot.getRegistration());
-            zapytanie.setInt(4, samolot.getSeats());
-            return zapytanie;
-        }, klucz);
+            statement.setInt(1, airlineId);
+            statement.setString(2, aircraft.getModel());
+            statement.setString(3, aircraft.getRegistration());
+            statement.setInt(4, aircraft.getSeats());
+            return statement;
+        }, keyHolder);
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwróciła ID samolotu");
+            throw new IllegalStateException("The database did not return the generated aircraft ID");
         }
 
         return jdbcTemplate.queryForObject(

@@ -25,35 +25,35 @@ public class EmployeeCertificateRepository {
     }
 
     private static final String SELECT =
-            "SELECT " + EmployeeRepository.KOLUMNY + """
+            "SELECT " + EmployeeRepository.COLUMNS + """
             , ec.employee_certificate_id, ec.issue_date, ec.expiry_date,
               ce.certificate_id, ce.name AS certificate_name
-            """ + EmployeeRepository.TABELE + """
+            """ + EmployeeRepository.FROM_CLAUSE + """
              JOIN employee_certificates ec ON ec.employee_id = e.employee_id
              JOIN certificates ce ON ce.certificate_id = ec.certificate_id
             """;
 
-    private final RowMapper<EmployeeCertificate> mapper = (wynik, numer) -> {
-        Certificate certyfikat = new Certificate();
-        certyfikat.setCertificateId(wynik.getInt("certificate_id"));
-        certyfikat.setName(wynik.getString("certificate_name"));
+    private final RowMapper<EmployeeCertificate> mapper = (resultSet, rowNumber) -> {
+        Certificate certificate = new Certificate();
+        certificate.setCertificateId(resultSet.getInt("certificate_id"));
+        certificate.setName(resultSet.getString("certificate_name"));
 
-        EmployeeCertificate wydanie = new EmployeeCertificate();
-        wydanie.setEmployeeCertificateId(
-                wynik.getInt("employee_certificate_id")
+        EmployeeCertificate assignment = new EmployeeCertificate();
+        assignment.setEmployeeCertificateId(
+                resultSet.getInt("employee_certificate_id")
         );
-        wydanie.setEmployee(
-                EmployeeRepository.MAPPER.mapRow(wynik, numer)
+        assignment.setEmployee(
+                EmployeeRepository.MAPPER.mapRow(resultSet, rowNumber)
         );
-        wydanie.setCertificate(certyfikat);
-        wydanie.setIssueDate(
-                wynik.getObject("issue_date", LocalDate.class)
+        assignment.setCertificate(certificate);
+        assignment.setIssueDate(
+                resultSet.getObject("issue_date", LocalDate.class)
         );
-        wydanie.setExpiryDate(
-                wynik.getObject("expiry_date", LocalDate.class)
+        assignment.setExpiryDate(
+                resultSet.getObject("expiry_date", LocalDate.class)
         );
 
-        return wydanie;
+        return assignment;
     };
 
     public List<EmployeeCertificate> findAll() {
@@ -61,48 +61,48 @@ public class EmployeeCertificateRepository {
     }
 
     @Transactional
-    public EmployeeCertificate save(EmployeeCertificate wydanie) {
-        if (wydanie.getEmployeeCertificateId() != null) {
-            blad("Nie podawaj employeeCertificateId");
+    public EmployeeCertificate save(EmployeeCertificate assignment) {
+        if (assignment.getEmployeeCertificateId() != null) {
+            badRequest("Do not provide employeeCertificateId");
         }
 
-        if (wydanie.getEmployee() == null
-                || wydanie.getEmployee().getEmployeeId() == null
-                || wydanie.getCertificate() == null
-                || wydanie.getCertificate().getCertificateId() == null) {
-            blad("Podaj employee.employeeId i certificate.certificateId");
+        if (assignment.getEmployee() == null
+                || assignment.getEmployee().getEmployeeId() == null
+                || assignment.getCertificate() == null
+                || assignment.getCertificate().getCertificateId() == null) {
+            badRequest("Provide employee.employeeId and certificate.certificateId");
         }
 
-        if (wydanie.getIssueDate() == null) {
-            blad("Podaj issueDate");
+        if (assignment.getIssueDate() == null) {
+            badRequest("Provide issueDate");
         }
 
-        if (wydanie.getExpiryDate() != null
-                && wydanie.getExpiryDate().isBefore(wydanie.getIssueDate())) {
-            blad("Wygasniecie nie moze byc przed wydaniem");
+        if (assignment.getExpiryDate() != null
+                && assignment.getExpiryDate().isBefore(assignment.getIssueDate())) {
+            badRequest("Expiry must not be before the issue date");
         }
 
-        Integer pracownikId = wydanie.getEmployee().getEmployeeId();
-        Integer certyfikatId = wydanie.getCertificate().getCertificateId();
+        Integer employeeId = assignment.getEmployee().getEmployeeId();
+        Integer certificateId = assignment.getCertificate().getCertificateId();
 
-        Integer pracownicy = jdbcTemplate.queryForObject(
+        Integer employeeIds = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM employees WHERE employee_id = ?",
                 Integer.class,
-                pracownikId
+                employeeId
         );
 
-        if (pracownicy == null || pracownicy == 0) {
-            blad("Nie istnieje wskazany pracownik");
+        if (employeeIds == null || employeeIds == 0) {
+            badRequest("The specified employee does not exist");
         }
 
-        Integer certyfikaty = jdbcTemplate.queryForObject(
+        Integer certificateCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM certificates WHERE certificate_id = ?",
                 Integer.class,
-                certyfikatId
+                certificateId
         );
 
-        if (certyfikaty == null || certyfikaty == 0) {
-            blad("Nie istnieje wskazany certyfikat");
+        if (certificateCount == null || certificateCount == 0) {
+            badRequest("The specified certificate does not exist");
         }
 
         String sql = """
@@ -111,35 +111,35 @@ public class EmployeeCertificateRepository {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
 
-                zapytanie.setInt(1, pracownikId);
-                zapytanie.setInt(2, certyfikatId);
-                zapytanie.setObject(3, wydanie.getIssueDate());
-                zapytanie.setObject(
-                        4, wydanie.getExpiryDate(), java.sql.Types.DATE
+                statement.setInt(1, employeeId);
+                statement.setInt(2, certificateId);
+                statement.setObject(3, assignment.getIssueDate());
+                statement.setObject(
+                        4, assignment.getExpiryDate(), java.sql.Types.DATE
                 );
 
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "To wydanie certyfikatu jest juz zapisane",
-                    blad
+                    "This certificate issuance is already recorded",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID wydania");
+            throw new IllegalStateException("The database did not return the generated certificate issuance ID");
         }
 
         return jdbcTemplate.queryForObject(
@@ -149,7 +149,7 @@ public class EmployeeCertificateRepository {
         );
     }
 
-    private static void blad(String opis) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, opis);
+    private static void badRequest(String message) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

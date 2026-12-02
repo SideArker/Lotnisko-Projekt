@@ -29,66 +29,66 @@ public class GateRepository {
             JOIN terminals t ON t.terminal_id = g.terminal_id
             """;
 
-    private final RowMapper<Gate> mapper = (wynik, numerWiersza) -> {
+    private final RowMapper<Gate> mapper = (resultSet, rowNumber) -> {
         Terminal terminal = new Terminal();
-        terminal.setTerminalId(wynik.getInt("terminal_id"));
-        terminal.setName(wynik.getString("terminal_name"));
-        terminal.setTerminalType(wynik.getString("terminal_type"));
-        terminal.setStatus(wynik.getString("terminal_status"));
+        terminal.setTerminalId(resultSet.getInt("terminal_id"));
+        terminal.setName(resultSet.getString("terminal_name"));
+        terminal.setTerminalType(resultSet.getString("terminal_type"));
+        terminal.setStatus(resultSet.getString("terminal_status"));
 
-        Gate bramka = new Gate();
-        bramka.setGateId(wynik.getInt("gate_id"));
-        bramka.setName(wynik.getString("gate_name"));
-        bramka.setStatus(wynik.getString("gate_status"));
-        bramka.setTerminal(terminal);
-        return bramka;
+        Gate gate = new Gate();
+        gate.setGateId(resultSet.getInt("gate_id"));
+        gate.setName(resultSet.getString("gate_name"));
+        gate.setStatus(resultSet.getString("gate_status"));
+        gate.setTerminal(terminal);
+        return gate;
     };
 
     public List<Gate> findAll() {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    public Gate save(Gate bramka) {
-        if (bramka.getGateId() != null) {
+    public Gate save(Gate gate) {
+        if (gate.getGateId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Przy dodawaniu nie podawaj gateId"
+                    HttpStatus.BAD_REQUEST, "Do not provide gateId when creating a gate"
             );
         }
 
-        if (bramka.getTerminal() == null
-                || bramka.getTerminal().getTerminalId() == null) {
+        if (gate.getTerminal() == null
+                || gate.getTerminal().getTerminalId() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj terminal.terminalId"
+                    HttpStatus.BAD_REQUEST, "Provide terminal.terminalId"
             );
         }
 
-        Integer terminalId = bramka.getTerminal().getTerminalId();
+        Integer terminalId = gate.getTerminal().getTerminalId();
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?",
                 Integer.class,
                 terminalId
         );
 
-        if (liczba == null || liczba == 0) {
+        if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie istnieje wskazany terminal"
+                    HttpStatus.BAD_REQUEST, "The specified terminal does not exist"
             );
         }
 
-        if (bramka.getName() == null || bramka.getName().isBlank()) {
+        if (gate.getName() == null || gate.getName().isBlank()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj nazwę bramki"
+                    HttpStatus.BAD_REQUEST, "Provide a gate name"
             );
         }
 
-        if (bramka.getStatus() == null) {
-            bramka.setStatus("open");
+        if (gate.getStatus() == null) {
+            gate.setStatus("open");
         }
 
-        if (!List.of("open", "closed", "maintenance").contains(bramka.getStatus())) {
+        if (!List.of("open", "closed", "maintenance").contains(gate.getStatus())) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Niepoprawny status bramki"
+                    HttpStatus.BAD_REQUEST, "Invalid gate status"
             );
         }
 
@@ -97,22 +97,22 @@ public class GateRepository {
                 VALUES (?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     sql, Statement.RETURN_GENERATED_KEYS
             );
-            zapytanie.setInt(1, terminalId);
-            zapytanie.setString(2, bramka.getName());
-            zapytanie.setString(3, bramka.getStatus());
-            return zapytanie;
-        }, klucz);
+            statement.setInt(1, terminalId);
+            statement.setString(2, gate.getName());
+            statement.setString(3, gate.getStatus());
+            return statement;
+        }, keyHolder);
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwróciła ID bramki");
+            throw new IllegalStateException("The database did not return the generated gate ID");
         }
 
         return jdbcTemplate.queryForObject(

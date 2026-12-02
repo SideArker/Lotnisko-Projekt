@@ -35,28 +35,28 @@ public class LoungeAccessRepository {
             JOIN countries c ON c.country_code = p.citizenship_country_code
             """;
 
-    private final RowMapper<LoungeAccess> mapper = (wynik, numer) -> {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString("country_code"));
-        kraj.setName(wynik.getString("country_name"));
-        kraj.setPhonePrefix(wynik.getString("phone_prefix"));
+    private final RowMapper<LoungeAccess> mapper = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("country_name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
 
-        Passenger pasazer = new Passenger();
-        pasazer.setPassengerId(wynik.getInt("passenger_id"));
-        pasazer.setFirstName(wynik.getString("first_name"));
-        pasazer.setLastName(wynik.getString("last_name"));
-        pasazer.setPhoneNumber(wynik.getString("phone_number"));
-        pasazer.setEmail(wynik.getString("email"));
-        pasazer.setCitizenshipCountry(kraj);
+        Passenger passenger = new Passenger();
+        passenger.setPassengerId(resultSet.getInt("passenger_id"));
+        passenger.setFirstName(resultSet.getString("first_name"));
+        passenger.setLastName(resultSet.getString("last_name"));
+        passenger.setPhoneNumber(resultSet.getString("phone_number"));
+        passenger.setEmail(resultSet.getString("email"));
+        passenger.setCitizenshipCountry(country);
 
-        LoungeAccess dostep = new LoungeAccess();
-        dostep.setAccessId(wynik.getInt("access_id"));
-        dostep.setAccessType(wynik.getString("access_type"));
-        dostep.setValidFrom(wynik.getObject("valid_from", LocalDate.class));
-        dostep.setValidUntil(wynik.getObject("valid_until", LocalDate.class));
-        dostep.setPassenger(pasazer);
+        LoungeAccess access = new LoungeAccess();
+        access.setAccessId(resultSet.getInt("access_id"));
+        access.setAccessType(resultSet.getString("access_type"));
+        access.setValidFrom(resultSet.getObject("valid_from", LocalDate.class));
+        access.setValidUntil(resultSet.getObject("valid_until", LocalDate.class));
+        access.setPassenger(passenger);
 
-        return dostep;
+        return access;
     };
 
     public List<LoungeAccess> findAll() {
@@ -64,47 +64,47 @@ public class LoungeAccessRepository {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public LoungeAccess save(LoungeAccess dostep) {
-        if (dostep.getAccessId() != null) {
-            blad("Nie podawaj accessId");
+    public LoungeAccess save(LoungeAccess access) {
+        if (access.getAccessId() != null) {
+            badRequest("Do not provide accessId");
         }
 
-        if (dostep.getPassenger() == null
-                || dostep.getPassenger().getPassengerId() == null) {
-            blad("Podaj passenger.passengerId");
+        if (access.getPassenger() == null
+                || access.getPassenger().getPassengerId() == null) {
+            badRequest("Provide passenger.passengerId");
         }
 
-        if (dostep.getValidFrom() == null
-                || dostep.getValidUntil() == null
-                || dostep.getValidUntil().isBefore(dostep.getValidFrom())) {
-            blad("Podaj poprawny okres waznosci");
+        if (access.getValidFrom() == null
+                || access.getValidUntil() == null
+                || access.getValidUntil().isBefore(access.getValidFrom())) {
+            badRequest("Provide a valid access period");
         }
 
-        if (dostep.getAccessType() == null) {
-            dostep.setAccessType("loyalty");
+        if (access.getAccessType() == null) {
+            access.setAccessType("loyalty");
         }
 
         if (!List.of("loyalty", "business_class", "paid", "other")
-                .contains(dostep.getAccessType())) {
-            blad("Niepoprawny typ dostepu");
+                .contains(access.getAccessType())) {
+            badRequest("Invalid access type");
         }
 
-        Integer pasazerId = dostep.getPassenger().getPassengerId();
+        Integer passengerId = access.getPassenger().getPassengerId();
 
-        List<Integer> znalezieni = jdbcTemplate.query(
+        List<Integer> passengerIds = jdbcTemplate.query(
                 """
                 SELECT passenger_id FROM passengers
                 WHERE passenger_id = ? FOR UPDATE
                 """,
-                (wynik, numer) -> wynik.getInt("passenger_id"),
-                pasazerId
+                (resultSet, rowNumber) -> resultSet.getInt("passenger_id"),
+                passengerId
         );
 
-        if (znalezieni.isEmpty()) {
-            blad("Nie istnieje wskazany pasazer");
+        if (passengerIds.isEmpty()) {
+            badRequest("The specified passenger does not exist");
         }
 
-        Integer kolizje = jdbcTemplate.queryForObject(
+        Integer overlapCount = jdbcTemplate.queryForObject(
                 """
                 SELECT COUNT(*) FROM lounge_access
                 WHERE passenger_id = ?
@@ -112,15 +112,15 @@ public class LoungeAccessRepository {
                   AND valid_until >= ?
                 """,
                 Integer.class,
-                pasazerId,
-                dostep.getValidUntil(),
-                dostep.getValidFrom()
+                passengerId,
+                access.getValidUntil(),
+                access.getValidFrom()
         );
 
-        if (kolizje != null && kolizje > 0) {
+        if (overlapCount != null && overlapCount > 0) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Okres dostepu naklada sie na inne uprawnienie pasazera"
+                    "The access period overlaps another entitlement for this passenger"
             );
         }
 
@@ -130,25 +130,25 @@ public class LoungeAccessRepository {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(polaczenie -> {
-            var zapytanie = polaczenie.prepareStatement(
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
                     sql, Statement.RETURN_GENERATED_KEYS
             );
 
-            zapytanie.setInt(1, pasazerId);
-            zapytanie.setString(2, dostep.getAccessType());
-            zapytanie.setObject(3, dostep.getValidFrom());
-            zapytanie.setObject(4, dostep.getValidUntil());
+            statement.setInt(1, passengerId);
+            statement.setString(2, access.getAccessType());
+            statement.setObject(3, access.getValidFrom());
+            statement.setObject(4, access.getValidUntil());
 
-            return zapytanie;
-        }, klucz);
+            return statement;
+        }, keyHolder);
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID dostepu");
+            throw new IllegalStateException("The database did not return the generated access entitlement ID");
         }
 
         return jdbcTemplate.queryForObject(
@@ -158,7 +158,7 @@ public class LoungeAccessRepository {
         );
     }
 
-    private static void blad(String opis) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, opis);
+    private static void badRequest(String message) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

@@ -31,67 +31,67 @@ public class LoungeRepository {
             JOIN terminals t ON t.terminal_id = l.terminal_id
             """;
 
-    private final RowMapper<Lounge> mapper = (wynik, numerWiersza) -> {
+    private final RowMapper<Lounge> mapper = (resultSet, rowNumber) -> {
         Terminal terminal = new Terminal();
-        terminal.setTerminalId(wynik.getInt("terminal_id"));
-        terminal.setName(wynik.getString("terminal_name"));
-        terminal.setTerminalType(wynik.getString("terminal_type"));
-        terminal.setStatus(wynik.getString("terminal_status"));
+        terminal.setTerminalId(resultSet.getInt("terminal_id"));
+        terminal.setName(resultSet.getString("terminal_name"));
+        terminal.setTerminalType(resultSet.getString("terminal_type"));
+        terminal.setStatus(resultSet.getString("terminal_status"));
 
-        Lounge salonik = new Lounge();
-        salonik.setLoungeId(wynik.getInt("lounge_id"));
-        salonik.setName(wynik.getString("lounge_name"));
-        salonik.setCapacity(wynik.getObject("capacity", Integer.class));
-        salonik.setTerminal(terminal);
+        Lounge lounge = new Lounge();
+        lounge.setLoungeId(resultSet.getInt("lounge_id"));
+        lounge.setName(resultSet.getString("lounge_name"));
+        lounge.setCapacity(resultSet.getObject("capacity", Integer.class));
+        lounge.setTerminal(terminal);
 
-        return salonik;
+        return lounge;
     };
 
     public List<Lounge> findAll() {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    public Lounge save(Lounge salonik) {
-        if (salonik.getLoungeId() != null) {
+    public Lounge save(Lounge lounge) {
+        if (lounge.getLoungeId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie podawaj loungeId"
+                    HttpStatus.BAD_REQUEST, "Do not provide loungeId"
             );
         }
 
-        if (salonik.getTerminal() == null
-                || salonik.getTerminal().getTerminalId() == null) {
+        if (lounge.getTerminal() == null
+                || lounge.getTerminal().getTerminalId() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Podaj terminal.terminalId"
+                    HttpStatus.BAD_REQUEST, "Provide terminal.terminalId"
             );
         }
 
-        if (salonik.getName() == null
-                || salonik.getName().isBlank()
-                || salonik.getName().length() > 255) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Podaj nazwe saloniku do 255 znakow"
-            );
-        }
-
-        if (salonik.getCapacity() != null && salonik.getCapacity() <= 0) {
+        if (lounge.getName() == null
+                || lounge.getName().isBlank()
+                || lounge.getName().length() > 255) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Pojemnosc musi byc dodatnia albo null"
+                    "Provide a lounge name of up to 255 characters"
             );
         }
 
-        Integer terminalId = salonik.getTerminal().getTerminalId();
+        if (lounge.getCapacity() != null && lounge.getCapacity() <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Capacity must be positive or null"
+            );
+        }
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer terminalId = lounge.getTerminal().getTerminalId();
+
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?",
                 Integer.class,
                 terminalId
         );
 
-        if (liczba == null || liczba == 0) {
+        if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie istnieje wskazany terminal"
+                    HttpStatus.BAD_REQUEST, "The specified terminal does not exist"
             );
         }
 
@@ -100,32 +100,32 @@ public class LoungeRepository {
                 VALUES (?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
 
-                zapytanie.setInt(1, terminalId);
-                zapytanie.setString(2, salonik.getName());
-                zapytanie.setObject(3, salonik.getCapacity(), Types.INTEGER);
+                statement.setInt(1, terminalId);
+                statement.setString(2, lounge.getName());
+                statement.setObject(3, lounge.getCapacity(), Types.INTEGER);
 
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Salonik o tej nazwie juz istnieje w tym terminalu",
-                    blad
+                    "A lounge with this name already exists in this terminal",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID saloniku");
+            throw new IllegalStateException("The database did not return the generated lounge ID");
         }
 
         return jdbcTemplate.queryForObject(

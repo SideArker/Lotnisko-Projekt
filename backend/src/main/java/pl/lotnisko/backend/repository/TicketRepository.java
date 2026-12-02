@@ -24,7 +24,7 @@ public class TicketRepository {
     }
 
     private static final String SELECT =
-            "SELECT " + FlightRepository.KOLUMNY + """
+            "SELECT " + FlightRepository.COLUMNS + """
             , tk.ticket_id, tk.seat_number, tk.travel_class, tk.price,
               tk.purchase_date, tk.status AS ticket_status,
               p.passenger_id, p.first_name, p.last_name,
@@ -32,7 +32,7 @@ public class TicketRepository {
               pc.country_code AS passenger_country_code,
               pc.name AS passenger_country_name,
               pc.phone_prefix AS passenger_country_phone
-            """ + FlightRepository.TABELE + """
+            """ + FlightRepository.FROM_CLAUSE + """
              JOIN tickets tk ON tk.flight_id = f.flight_id
              JOIN passengers p ON p.passenger_id = tk.passenger_id
              JOIN countries pc ON pc.country_code = p.citizenship_country_code
@@ -41,69 +41,69 @@ public class TicketRepository {
     public List<Ticket> findAll() {
         return jdbcTemplate.query(
                 SELECT,
-                (wynik, numer) -> odczytajBilet(wynik)
+                (resultSet, rowNumber) -> mapTicket(resultSet)
         );
     }
 
     public Optional<Ticket> findById(UUID id) {
-        Object parametr = parametrId(id, typId());
+        Object parameter = toDatabaseId(id, getIdColumnType());
 
         return jdbcTemplate.query(
                 SELECT + " WHERE tk.ticket_id = ?",
-                (wynik, numer) -> odczytajBilet(wynik),
-                parametr
+                (resultSet, rowNumber) -> mapTicket(resultSet),
+                parameter
         ).stream().findFirst();
     }
 
     public boolean existsByFlight_FlightIdAndSeatNumber(
-            Integer lotId, String miejsce
+            Integer flightId, String seatNumber
     ) {
-        return istnieje(
+        return exists(
                 """
                 SELECT COUNT(*) FROM tickets
                 WHERE flight_id = ? AND seat_number = ?
                 """,
-                lotId,
-                miejsce
+                flightId,
+                seatNumber
         );
     }
 
     public boolean existsByFlightAndPassenger(
-            Integer lotId, Integer pasazerId
+            Integer flightId, Integer passengerId
     ) {
-        return istnieje(
+        return exists(
                 """
                 SELECT COUNT(*) FROM tickets
                 WHERE flight_id = ? AND passenger_id = ?
                 """,
-                lotId,
-                pasazerId
+                flightId,
+                passengerId
         );
     }
 
-    public long countActiveByFlight(Integer lotId) {
-        Long liczba = jdbcTemplate.queryForObject(
+    public long countActiveByFlight(Integer flightId) {
+        Long count = jdbcTemplate.queryForObject(
                 """
                 SELECT COUNT(*) FROM tickets
                 WHERE flight_id = ?
                   AND (status IS NULL OR status <> 'cancelled')
                 """,
                 Long.class,
-                lotId
+                flightId
         );
 
-        return liczba == null ? 0 : liczba;
+        return count == null ? 0 : count;
     }
 
-    public Ticket save(Ticket bilet) {
-        if (bilet.getTicketId() != null) {
+    public Ticket save(Ticket ticket) {
+        if (ticket.getTicketId() != null) {
             throw new IllegalArgumentException(
-                    "Ta metoda tworzy tylko nowe bilety"
+                    "This method only creates new tickets"
             );
         }
 
         UUID id = UUID.randomUUID();
-        String typ = typId();
+        String type = getIdColumnType();
 
         String sql = """
                 INSERT INTO tickets (
@@ -114,54 +114,54 @@ public class TicketRepository {
                 """;
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(sql);
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(sql);
 
-                Object parametr = parametrId(id, typ);
+                Object parameter = toDatabaseId(id, type);
 
-                if (parametr instanceof byte[] bajty) {
-                    zapytanie.setBytes(1, bajty);
+                if (parameter instanceof byte[] bytes) {
+                    statement.setBytes(1, bytes);
                 } else {
-                    zapytanie.setString(1, parametr.toString());
+                    statement.setString(1, parameter.toString());
                 }
 
-                zapytanie.setInt(
-                        2, bilet.getPassenger().getPassengerId()
+                statement.setInt(
+                        2, ticket.getPassenger().getPassengerId()
                 );
-                zapytanie.setInt(
-                        3, bilet.getFlight().getFlightId()
+                statement.setInt(
+                        3, ticket.getFlight().getFlightId()
                 );
-                zapytanie.setString(4, bilet.getSeatNumber());
-                zapytanie.setString(5, bilet.getTravelClass());
-                zapytanie.setBigDecimal(6, bilet.getPrice());
+                statement.setString(4, ticket.getSeatNumber());
+                statement.setString(5, ticket.getTravelClass());
+                statement.setBigDecimal(6, ticket.getPrice());
 
-                FlightRepository.ustawCzas(
-                        zapytanie, 7, bilet.getPurchaseDate()
+                FlightRepository.setInstant(
+                        statement, 7, ticket.getPurchaseDate()
                 );
 
-                zapytanie.setString(8, bilet.getStatus());
-                return zapytanie;
+                statement.setString(8, ticket.getStatus());
+                return statement;
             });
-        } catch (DuplicateKeyException blad) {
+        } catch (DuplicateKeyException exception) {
             throw new ConflictException(
-                    "Miejsce lub pasazer jest juz przypisany do tego lotu"
+                    "This seat or passenger is already assigned to the flight"
             );
         }
 
-        bilet.setTicketId(id);
-        return bilet;
+        ticket.setTicketId(id);
+        return ticket;
     }
 
-    private boolean istnieje(String sql, Object... parametry) {
-        Integer liczba = jdbcTemplate.queryForObject(
-                sql, Integer.class, parametry
+    private boolean exists(String sql, Object... parameters) {
+        Integer count = jdbcTemplate.queryForObject(
+                sql, Integer.class, parameters
         );
 
-        return liczba != null && liczba > 0;
+        return count != null && count > 0;
     }
 
-    private String typId() {
-        String typ = jdbcTemplate.queryForObject(
+    private String getIdColumnType() {
+        String type = jdbcTemplate.queryForObject(
                 """
                 SELECT DATA_TYPE FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE()
@@ -171,19 +171,19 @@ public class TicketRepository {
                 String.class
         );
 
-        if (typ == null || !List.of(
+        if (type == null || !List.of(
                 "uuid", "binary", "varbinary", "char", "varchar"
-        ).contains(typ)) {
+        ).contains(type)) {
             throw new IllegalStateException(
-                    "Oczekiwano UUID w tickets.ticket_id, zastano: " + typ
+                    "Expected a UUID-compatible tickets.ticket_id column, found: " + type
             );
         }
 
-        return typ;
+        return type;
     }
 
-    static Object parametrId(UUID id, String typ) {
-        if (typ.equals("binary") || typ.equals("varbinary")) {
+    static Object toDatabaseId(UUID id, String type) {
+        if (type.equals("binary") || type.equals("varbinary")) {
             return ByteBuffer.allocate(16)
                     .putLong(id.getMostSignificantBits())
                     .putLong(id.getLeastSignificantBits())
@@ -193,54 +193,54 @@ public class TicketRepository {
         return id.toString();
     }
 
-    static UUID odczytajId(Object wartosc) {
-        if (wartosc instanceof UUID id) {
+    static UUID readUuid(Object value) {
+        if (value instanceof UUID id) {
             return id;
         }
 
-        if (wartosc instanceof byte[] bajty) {
-            if (bajty.length != 16) {
+        if (value instanceof byte[] bytes) {
+            if (bytes.length != 16) {
                 throw new IllegalStateException(
-                        "Niepoprawna dlugosc UUID"
+                        "Invalid UUID length"
                 );
             }
 
-            ByteBuffer bufor = ByteBuffer.wrap(bajty);
-            return new UUID(bufor.getLong(), bufor.getLong());
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            return new UUID(buffer.getLong(), buffer.getLong());
         }
 
-        return UUID.fromString(wartosc.toString());
+        return UUID.fromString(value.toString());
     }
 
-    private static Ticket odczytajBilet(
-            ResultSet wynik
+    private static Ticket mapTicket(
+            ResultSet resultSet
     ) throws SQLException {
-        Passenger pasazer = new Passenger();
-        pasazer.setPassengerId(wynik.getInt("passenger_id"));
-        pasazer.setFirstName(wynik.getString("first_name"));
-        pasazer.setLastName(wynik.getString("last_name"));
-        pasazer.setPhoneNumber(wynik.getString("phone_number"));
-        pasazer.setEmail(wynik.getString("email"));
-        pasazer.setCitizenshipCountry(
-                FlightRepository.odczytajKraj(
-                        wynik, "passenger_country_"
+        Passenger passenger = new Passenger();
+        passenger.setPassengerId(resultSet.getInt("passenger_id"));
+        passenger.setFirstName(resultSet.getString("first_name"));
+        passenger.setLastName(resultSet.getString("last_name"));
+        passenger.setPhoneNumber(resultSet.getString("phone_number"));
+        passenger.setEmail(resultSet.getString("email"));
+        passenger.setCitizenshipCountry(
+                FlightRepository.mapCountry(
+                        resultSet, "passenger_country_"
                 )
         );
 
-        Ticket bilet = new Ticket();
-        bilet.setTicketId(
-                odczytajId(wynik.getObject("ticket_id"))
+        Ticket ticket = new Ticket();
+        ticket.setTicketId(
+                readUuid(resultSet.getObject("ticket_id"))
         );
-        bilet.setPassenger(pasazer);
-        bilet.setFlight(FlightRepository.odczytajLot(wynik));
-        bilet.setSeatNumber(wynik.getString("seat_number"));
-        bilet.setTravelClass(wynik.getString("travel_class"));
-        bilet.setPrice(wynik.getBigDecimal("price"));
-        bilet.setPurchaseDate(
-                FlightRepository.odczytajCzas(wynik, "purchase_date")
+        ticket.setPassenger(passenger);
+        ticket.setFlight(FlightRepository.mapFlight(resultSet));
+        ticket.setSeatNumber(resultSet.getString("seat_number"));
+        ticket.setTravelClass(resultSet.getString("travel_class"));
+        ticket.setPrice(resultSet.getBigDecimal("price"));
+        ticket.setPurchaseDate(
+                FlightRepository.readInstant(resultSet, "purchase_date")
         );
-        bilet.setStatus(wynik.getString("ticket_status"));
+        ticket.setStatus(resultSet.getString("ticket_status"));
 
-        return bilet;
+        return ticket;
     }
 }

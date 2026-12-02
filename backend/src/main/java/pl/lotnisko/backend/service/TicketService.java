@@ -48,11 +48,11 @@ public class TicketService {
         ).contains(request.getTravelClass())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Niepoprawna klasa podrozy"
+                    "Invalid travel class"
             );
         }
 
-        Flight lot = flightRepository
+        Flight flight = flightRepository
                 .findByIdForUpdate(request.getFlightId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException(
@@ -60,7 +60,7 @@ public class TicketService {
                         )
                 );
 
-        Passenger pasazer = passengerRepository
+        Passenger passenger = passengerRepository
                 .findById(request.getPassengerId())
                 .orElseThrow(
                         () -> new ResourceNotFoundException(
@@ -68,9 +68,9 @@ public class TicketService {
                         )
                 );
 
-        if ("cancelled".equals(lot.getStatus())) {
+        if ("cancelled".equals(flight.getStatus())) {
             throw new ConflictException(
-                    "Nie mozna sprzedac biletu na anulowany lot"
+                    "Tickets cannot be sold for a cancelled flight"
             );
         }
 
@@ -86,27 +86,27 @@ public class TicketService {
                 request.getPassengerId()
         )) {
             throw new ConflictException(
-                    "Pasazer ma juz bilet na ten lot"
+                    "The passenger already has a ticket for this flight"
             );
         }
 
         if (ticketRepository.countActiveByFlight(
                 request.getFlightId()
-        ) >= lot.getAircraft().getSeats()) {
+        ) >= flight.getAircraft().getSeats()) {
             throw new ConflictException(
-                    "Brak wolnych miejsc w samolocie"
+                    "No seats are available on this aircraft"
             );
         }
 
-        Ticket bilet = new Ticket();
-        bilet.setPassenger(pasazer);
-        bilet.setFlight(lot);
-        bilet.setPrice(BigDecimal.ZERO);
-        bilet.setPurchaseDate(Instant.now());
-        bilet.setSeatNumber(request.getSeatNumber());
-        bilet.setTravelClass(request.getTravelClass());
-        bilet.setStatus("booked");
+        Ticket ticket = new Ticket();
+        ticket.setPassenger(passenger);
+        ticket.setFlight(flight);
+        ticket.setPrice(BigDecimal.ZERO);
+        ticket.setPurchaseDate(Instant.now());
+        ticket.setSeatNumber(request.getSeatNumber());
+        ticket.setTravelClass(request.getTravelClass());
+        ticket.setStatus("booked");
 
-        return ticketRepository.save(bilet);
+        return ticketRepository.save(ticket);
     }
 }

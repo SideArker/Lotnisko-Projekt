@@ -21,16 +21,16 @@ public class CountryRepository {
                 FROM countries
                 """;
 
-        return jdbcTemplate.query(sql, (wynik, numerWiersza) -> {
-            Country kraj = new Country();
-            kraj.setCountryCode(wynik.getString("country_code"));
-            kraj.setName(wynik.getString("name"));
-            kraj.setPhonePrefix(wynik.getString("phone_prefix"));
-            return kraj;
+        return jdbcTemplate.query(sql, (resultSet, rowNumber) -> {
+            Country country = new Country();
+            country.setCountryCode(resultSet.getString("country_code"));
+            country.setName(resultSet.getString("name"));
+            country.setPhonePrefix(resultSet.getString("phone_prefix"));
+            return country;
         });
     }
 
-    public Country save(Country kraj) {
+    public Country save(Country country) {
         String sql = """
             INSERT INTO countries (country_code, name, phone_prefix)
             VALUES (?, ?, ?)
@@ -39,13 +39,13 @@ public class CountryRepository {
 
         jdbcTemplate.update(
                 sql,
-                kraj.getCountryCode(),
-                kraj.getName(),
-                kraj.getPhonePrefix(),
-                kraj.getName(),
-                kraj.getPhonePrefix()
+                country.getCountryCode(),
+                country.getName(),
+                country.getPhonePrefix(),
+                country.getName(),
+                country.getPhonePrefix()
         );
 
-        return kraj;
+        return country;
     }
 }

@@ -31,20 +31,20 @@ public class PassengerRepository {
             JOIN countries c ON c.country_code = p.citizenship_country_code
             """;
 
-    private final RowMapper<Passenger> mapper = (wynik, numerWiersza) -> {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString("country_code"));
-        kraj.setName(wynik.getString("country_name"));
-        kraj.setPhonePrefix(wynik.getString("phone_prefix"));
+    private final RowMapper<Passenger> mapper = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("country_name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
 
-        Passenger pasazer = new Passenger();
-        pasazer.setPassengerId(wynik.getInt("passenger_id"));
-        pasazer.setFirstName(wynik.getString("first_name"));
-        pasazer.setLastName(wynik.getString("last_name"));
-        pasazer.setPhoneNumber(wynik.getString("phone_number"));
-        pasazer.setEmail(wynik.getString("email"));
-        pasazer.setCitizenshipCountry(kraj);
-        return pasazer;
+        Passenger passenger = new Passenger();
+        passenger.setPassengerId(resultSet.getInt("passenger_id"));
+        passenger.setFirstName(resultSet.getString("first_name"));
+        passenger.setLastName(resultSet.getString("last_name"));
+        passenger.setPhoneNumber(resultSet.getString("phone_number"));
+        passenger.setEmail(resultSet.getString("email"));
+        passenger.setCitizenshipCountry(country);
+        return passenger;
     };
 
     public List<Passenger> findAll() {
@@ -57,36 +57,36 @@ public class PassengerRepository {
         ).stream().findFirst();
     }
 
-    public Passenger save(Passenger pasazer) {
-        if (pasazer.getPassengerId() != null) {
+    public Passenger save(Passenger passenger) {
+        if (passenger.getPassengerId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie podawaj passengerId"
+                    HttpStatus.BAD_REQUEST, "Do not provide passengerId"
             );
         }
 
-        if (pasazer.getCitizenshipCountry() == null
-                || pasazer.getCitizenshipCountry().getCountryCode() == null) {
+        if (passenger.getCitizenshipCountry() == null
+                || passenger.getCitizenshipCountry().getCountryCode() == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Podaj citizenshipCountry.countryCode"
+                    "Provide citizenshipCountry.countryCode"
             );
         }
 
-        sprawdzTekst(pasazer.getFirstName(), 100, "imię");
-        sprawdzTekst(pasazer.getLastName(), 100, "nazwisko");
-        sprawdzTekst(pasazer.getPhoneNumber(), 20, "telefon");
-        sprawdzTekst(pasazer.getEmail(), 255, "email");
+        validateText(passenger.getFirstName(), 100, "firstName");
+        validateText(passenger.getLastName(), 100, "lastName");
+        validateText(passenger.getPhoneNumber(), 20, "phoneNumber");
+        validateText(passenger.getEmail(), 255, "email");
 
-        String kod = pasazer.getCitizenshipCountry().getCountryCode();
+        String countryCode = passenger.getCitizenshipCountry().getCountryCode();
 
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM countries WHERE country_code = ?",
-                Integer.class, kod
+                Integer.class, countryCode
         );
 
-        if (liczba == null || liczba == 0) {
+        if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Nie istnieje wskazany kraj"
+                    HttpStatus.BAD_REQUEST, "The specified country does not exist"
             );
         }
 
@@ -97,41 +97,41 @@ public class PassengerRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                var zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
-                zapytanie.setString(1, pasazer.getFirstName());
-                zapytanie.setString(2, pasazer.getLastName());
-                zapytanie.setString(3, pasazer.getPhoneNumber());
-                zapytanie.setString(4, pasazer.getEmail());
-                zapytanie.setString(5, kod);
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                statement.setString(1, passenger.getFirstName());
+                statement.setString(2, passenger.getLastName());
+                statement.setString(3, passenger.getPhoneNumber());
+                statement.setString(4, passenger.getEmail());
+                statement.setString(5, countryCode);
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ten email jest już używany", blad
+                    HttpStatus.CONFLICT, "This email address is already in use", exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwróciła ID pasażera");
+            throw new IllegalStateException("The database did not return the generated passenger ID");
         }
 
         return findById(id.intValue()).orElseThrow(
-                () -> new IllegalStateException("Nie odczytano zapisanego pasażera")
+                () -> new IllegalStateException("The saved passenger could not be retrieved")
         );
     }
 
-    private void sprawdzTekst(String tekst, int limit, String pole) {
-        if (tekst == null || tekst.isBlank() || tekst.length() > limit) {
+    private void validateText(String text, int limit, String field) {
+        if (text == null || text.isBlank() || text.length() > limit) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Pole " + pole + " jest wymagane, maksymalnie " + limit + " znaków"
+                    "Field " + field + " is required, maximum length: " + limit + " characters"
             );
         }
     }

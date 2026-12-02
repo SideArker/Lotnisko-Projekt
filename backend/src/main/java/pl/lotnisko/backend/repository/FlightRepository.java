@@ -28,7 +28,7 @@ public class FlightRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    static final String KOLUMNY = """
+    static final String COLUMNS = """
             f.flight_id, f.flight_number, f.departure_time, f.arrival_time,
             f.actual_departure_time, f.actual_arrival_time,
             f.status AS flight_status,
@@ -57,7 +57,7 @@ public class FlightRepository {
             te.status AS terminal_status
             """;
 
-    static final String TABELE = """
+    static final String FROM_CLAUSE = """
              FROM flights f
              JOIN aircraft s ON s.aircraft_id = f.aircraft_id
              JOIN airlines a ON a.airline_id = s.airline_id
@@ -70,115 +70,115 @@ public class FlightRepository {
              LEFT JOIN terminals te ON te.terminal_id = g.terminal_id
             """;
 
-    private static final String SELECT = "SELECT " + KOLUMNY + TABELE;
+    private static final String SELECT = "SELECT " + COLUMNS + FROM_CLAUSE;
 
     public List<Flight> findAll() {
         return jdbcTemplate.query(
                 SELECT,
-                (wynik, numer) -> odczytajLot(wynik)
+                (resultSet, rowNumber) -> mapFlight(resultSet)
         );
     }
 
     public Optional<Flight> findById(Integer id) {
         return jdbcTemplate.query(
                 SELECT + " WHERE f.flight_id = ?",
-                (wynik, numer) -> odczytajLot(wynik),
+                (resultSet, rowNumber) -> mapFlight(resultSet),
                 id
         ).stream().findFirst();
     }
 
     public Optional<Flight> findByIdForUpdate(Integer id) {
-        List<Integer> znalezione = jdbcTemplate.query(
+        List<Integer> foundIds = jdbcTemplate.query(
                 "SELECT flight_id FROM flights WHERE flight_id = ? FOR UPDATE",
-                (wynik, numer) -> wynik.getInt(1),
+                (resultSet, rowNumber) -> resultSet.getInt(1),
                 id
         );
 
-        return znalezione.isEmpty() ? Optional.empty() : findById(id);
+        return foundIds.isEmpty() ? Optional.empty() : findById(id);
     }
 
-    public Flight save(Flight lot) {
-        if (lot.getFlightId() != null) {
-            blad("Nie podawaj flightId przy dodawaniu");
+    public Flight save(Flight flight) {
+        if (flight.getFlightId() != null) {
+            badRequest("Do not provide flightId when creating a flight");
         }
 
-        if (lot.getAircraft() == null
-                || lot.getAircraft().getAircraftId() == null
-                || lot.getOriginAirport() == null
-                || lot.getOriginAirport().getAirportId() == null
-                || lot.getDestinationAirport() == null
-                || lot.getDestinationAirport().getAirportId() == null) {
-            blad("Podaj samolot oraz lotniska wylotu i przylotu");
+        if (flight.getAircraft() == null
+                || flight.getAircraft().getAircraftId() == null
+                || flight.getOriginAirport() == null
+                || flight.getOriginAirport().getAirportId() == null
+                || flight.getDestinationAirport() == null
+                || flight.getDestinationAirport().getAirportId() == null) {
+            badRequest("Provide the aircraft, origin airport and destination airport");
         }
 
-        Integer samolot = lot.getAircraft().getAircraftId();
-        Integer poczatek = lot.getOriginAirport().getAirportId();
-        Integer koniec = lot.getDestinationAirport().getAirportId();
+        Integer aircraft = flight.getAircraft().getAircraftId();
+        Integer originAirportId = flight.getOriginAirport().getAirportId();
+        Integer destinationAirportId = flight.getDestinationAirport().getAirportId();
 
-        if (poczatek.equals(koniec)) {
-            blad("Lotniska wylotu i przylotu musza byc rozne");
+        if (originAirportId.equals(destinationAirportId)) {
+            badRequest("Origin and destination airports must be different");
         }
 
-        if (lot.getFlightNumber() == null
-                || lot.getFlightNumber().isBlank()
-                || lot.getFlightNumber().length() > 10) {
-            blad("Podaj numer lotu do 10 znakow");
+        if (flight.getFlightNumber() == null
+                || flight.getFlightNumber().isBlank()
+                || flight.getFlightNumber().length() > 10) {
+            badRequest("Provide a flight number of up to 10 characters");
         }
 
-        if (lot.getDepartureTime() == null
-                || lot.getArrivalTime() == null
-                || !lot.getArrivalTime().isAfter(lot.getDepartureTime())) {
-            blad("Przylot musi byc pozniej niz odlot");
+        if (flight.getDepartureTime() == null
+                || flight.getArrivalTime() == null
+                || !flight.getArrivalTime().isAfter(flight.getDepartureTime())) {
+            badRequest("Arrival must be after departure");
         }
 
-        if (lot.getActualDepartureTime() != null
-                && lot.getActualArrivalTime() != null
-                && lot.getActualArrivalTime()
-                .isBefore(lot.getActualDepartureTime())) {
-            blad("Rzeczywisty przylot nie moze byc przed odlotem");
+        if (flight.getActualDepartureTime() != null
+                && flight.getActualArrivalTime() != null
+                && flight.getActualArrivalTime()
+                .isBefore(flight.getActualDepartureTime())) {
+            badRequest("Actual arrival must not be before actual departure");
         }
 
-        if (lot.getStatus() == null) {
-            lot.setStatus("scheduled");
+        if (flight.getStatus() == null) {
+            flight.setStatus("scheduled");
         }
 
         if (!List.of(
                 "scheduled", "boarding", "departed", "arrived",
                 "delayed", "cancelled", "diverted"
-        ).contains(lot.getStatus())) {
-            blad("Niepoprawny status lotu");
+        ).contains(flight.getStatus())) {
+            badRequest("Invalid flight status");
         }
 
-        sprawdzIstnienie(
+        requireExists(
                 "SELECT COUNT(*) FROM aircraft WHERE aircraft_id = ?",
-                samolot,
-                "samolot"
+                aircraft,
+                "aircraft"
         );
 
-        sprawdzIstnienie(
+        requireExists(
                 "SELECT COUNT(*) FROM airports WHERE airport_id = ?",
-                poczatek,
-                "lotnisko wylotu"
+                originAirportId,
+                "origin airport"
         );
 
-        sprawdzIstnienie(
+        requireExists(
                 "SELECT COUNT(*) FROM airports WHERE airport_id = ?",
-                koniec,
-                "lotnisko przylotu"
+                destinationAirportId,
+                "destination airport"
         );
 
-        Integer bramka = lot.getGate() == null
-                ? null : lot.getGate().getGateId();
+        Integer gate = flight.getGate() == null
+                ? null : flight.getGate().getGateId();
 
-        if (lot.getGate() != null && bramka == null) {
-            blad("Podaj gateId albo gate: null");
+        if (flight.getGate() != null && gate == null) {
+            badRequest("Provide gateId or gate: null");
         }
 
-        if (bramka != null) {
-            sprawdzIstnienie(
+        if (gate != null) {
+            requireExists(
                     "SELECT COUNT(*) FROM gates WHERE gate_id = ?",
-                    bramka,
-                    "bramka"
+                    gate,
+                    "gate"
             );
         }
 
@@ -191,168 +191,168 @@ public class FlightRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        GeneratedKeyHolder klucz = new GeneratedKeyHolder();
+        GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
         try {
-            jdbcTemplate.update(polaczenie -> {
-                PreparedStatement zapytanie = polaczenie.prepareStatement(
+            jdbcTemplate.update(connection -> {
+                PreparedStatement statement = connection.prepareStatement(
                         sql,
                         Statement.RETURN_GENERATED_KEYS
                 );
 
-                zapytanie.setInt(1, samolot);
-                zapytanie.setString(2, lot.getFlightNumber());
-                zapytanie.setInt(3, poczatek);
-                zapytanie.setInt(4, koniec);
-                ustawCzas(zapytanie, 5, lot.getDepartureTime());
-                ustawCzas(zapytanie, 6, lot.getArrivalTime());
-                ustawCzas(zapytanie, 7, lot.getActualDepartureTime());
-                ustawCzas(zapytanie, 8, lot.getActualArrivalTime());
-                zapytanie.setString(9, lot.getStatus());
+                statement.setInt(1, aircraft);
+                statement.setString(2, flight.getFlightNumber());
+                statement.setInt(3, originAirportId);
+                statement.setInt(4, destinationAirportId);
+                setInstant(statement, 5, flight.getDepartureTime());
+                setInstant(statement, 6, flight.getArrivalTime());
+                setInstant(statement, 7, flight.getActualDepartureTime());
+                setInstant(statement, 8, flight.getActualArrivalTime());
+                statement.setString(9, flight.getStatus());
 
-                if (bramka == null) {
-                    zapytanie.setNull(10, Types.INTEGER);
+                if (gate == null) {
+                    statement.setNull(10, Types.INTEGER);
                 } else {
-                    zapytanie.setInt(10, bramka);
+                    statement.setInt(10, gate);
                 }
 
-                return zapytanie;
-            }, klucz);
-        } catch (DuplicateKeyException blad) {
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Lot o tym numerze i czasie juz istnieje",
-                    blad
+                    "A flight with this number and departure time already exists",
+                    exception
             );
         }
 
-        Number id = klucz.getKey();
+        Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("Baza nie zwrocila ID lotu");
+            throw new IllegalStateException("The database did not return the generated flight ID");
         }
 
         return findById(id.intValue()).orElseThrow();
     }
 
-    static Flight odczytajLot(ResultSet wynik) throws SQLException {
-        Airline linia = new Airline();
-        linia.setAirlineId(wynik.getInt("airline_id"));
-        linia.setIataCode(wynik.getString("airline_iata"));
-        linia.setIcaoCode(wynik.getString("airline_icao"));
-        linia.setName(wynik.getString("airline_name"));
-        linia.setEmergencyPhoneNumber(
-                wynik.getString("emergency_phone_number")
+    static Flight mapFlight(ResultSet resultSet) throws SQLException {
+        Airline airline = new Airline();
+        airline.setAirlineId(resultSet.getInt("airline_id"));
+        airline.setIataCode(resultSet.getString("airline_iata"));
+        airline.setIcaoCode(resultSet.getString("airline_icao"));
+        airline.setName(resultSet.getString("airline_name"));
+        airline.setEmergencyPhoneNumber(
+                resultSet.getString("emergency_phone_number")
         );
-        linia.setCountry(odczytajKraj(wynik, "airline_country_"));
+        airline.setCountry(mapCountry(resultSet, "airline_country_"));
 
-        Aircraft samolot = new Aircraft();
-        samolot.setAircraftId(wynik.getInt("aircraft_id"));
-        samolot.setModel(wynik.getString("model"));
-        samolot.setRegistration(wynik.getString("registration"));
-        samolot.setSeats(wynik.getInt("seats"));
-        samolot.setAirline(linia);
+        Aircraft aircraft = new Aircraft();
+        aircraft.setAircraftId(resultSet.getInt("aircraft_id"));
+        aircraft.setModel(resultSet.getString("model"));
+        aircraft.setRegistration(resultSet.getString("registration"));
+        aircraft.setSeats(resultSet.getInt("seats"));
+        aircraft.setAirline(airline);
 
-        Flight lot = new Flight();
-        lot.setFlightId(wynik.getInt("flight_id"));
-        lot.setFlightNumber(wynik.getString("flight_number"));
-        lot.setAircraft(samolot);
-        lot.setOriginAirport(odczytajLotnisko(wynik, "origin_"));
-        lot.setDestinationAirport(odczytajLotnisko(wynik, "destination_"));
-        lot.setDepartureTime(odczytajCzas(wynik, "departure_time"));
-        lot.setArrivalTime(odczytajCzas(wynik, "arrival_time"));
-        lot.setActualDepartureTime(
-                odczytajCzas(wynik, "actual_departure_time")
+        Flight flight = new Flight();
+        flight.setFlightId(resultSet.getInt("flight_id"));
+        flight.setFlightNumber(resultSet.getString("flight_number"));
+        flight.setAircraft(aircraft);
+        flight.setOriginAirport(mapAirport(resultSet, "origin_"));
+        flight.setDestinationAirport(mapAirport(resultSet, "destination_"));
+        flight.setDepartureTime(readInstant(resultSet, "departure_time"));
+        flight.setArrivalTime(readInstant(resultSet, "arrival_time"));
+        flight.setActualDepartureTime(
+                readInstant(resultSet, "actual_departure_time")
         );
-        lot.setActualArrivalTime(
-                odczytajCzas(wynik, "actual_arrival_time")
+        flight.setActualArrivalTime(
+                readInstant(resultSet, "actual_arrival_time")
         );
-        lot.setStatus(wynik.getString("flight_status"));
+        flight.setStatus(resultSet.getString("flight_status"));
 
-        Integer bramkaId = wynik.getObject("gate_id", Integer.class);
+        Integer gateId = resultSet.getObject("gate_id", Integer.class);
 
-        if (bramkaId != null) {
+        if (gateId != null) {
             Terminal terminal = new Terminal();
-            terminal.setTerminalId(wynik.getInt("terminal_id"));
-            terminal.setName(wynik.getString("terminal_name"));
-            terminal.setTerminalType(wynik.getString("terminal_type"));
-            terminal.setStatus(wynik.getString("terminal_status"));
+            terminal.setTerminalId(resultSet.getInt("terminal_id"));
+            terminal.setName(resultSet.getString("terminal_name"));
+            terminal.setTerminalType(resultSet.getString("terminal_type"));
+            terminal.setStatus(resultSet.getString("terminal_status"));
 
-            Gate bramka = new Gate();
-            bramka.setGateId(bramkaId);
-            bramka.setName(wynik.getString("gate_name"));
-            bramka.setStatus(wynik.getString("gate_status"));
-            bramka.setTerminal(terminal);
+            Gate gate = new Gate();
+            gate.setGateId(gateId);
+            gate.setName(resultSet.getString("gate_name"));
+            gate.setStatus(resultSet.getString("gate_status"));
+            gate.setTerminal(terminal);
 
-            lot.setGate(bramka);
+            flight.setGate(gate);
         }
 
-        return lot;
+        return flight;
     }
 
-    static Country odczytajKraj(
-            ResultSet wynik, String prefiks
+    static Country mapCountry(
+            ResultSet resultSet, String prefix
     ) throws SQLException {
-        Country kraj = new Country();
-        kraj.setCountryCode(wynik.getString(prefiks + "code"));
-        kraj.setName(wynik.getString(prefiks + "name"));
-        kraj.setPhonePrefix(wynik.getString(prefiks + "phone"));
-        return kraj;
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString(prefix + "code"));
+        country.setName(resultSet.getString(prefix + "name"));
+        country.setPhonePrefix(resultSet.getString(prefix + "phone"));
+        return country;
     }
 
-    private static Airport odczytajLotnisko(
-            ResultSet wynik, String prefiks
+    private static Airport mapAirport(
+            ResultSet resultSet, String prefix
     ) throws SQLException {
-        Airport lotnisko = new Airport();
-        lotnisko.setAirportId(wynik.getInt(prefiks + "id"));
-        lotnisko.setIataCode(wynik.getString(prefiks + "iata"));
-        lotnisko.setIcaoCode(wynik.getString(prefiks + "icao"));
-        lotnisko.setName(wynik.getString(prefiks + "name"));
-        lotnisko.setCity(wynik.getString(prefiks + "city"));
-        lotnisko.setCountry(
-                odczytajKraj(wynik, prefiks + "country_")
+        Airport airport = new Airport();
+        airport.setAirportId(resultSet.getInt(prefix + "id"));
+        airport.setIataCode(resultSet.getString(prefix + "iata"));
+        airport.setIcaoCode(resultSet.getString(prefix + "icao"));
+        airport.setName(resultSet.getString(prefix + "name"));
+        airport.setCity(resultSet.getString(prefix + "city"));
+        airport.setCountry(
+                mapCountry(resultSet, prefix + "country_")
         );
-        return lotnisko;
+        return airport;
     }
 
-    static Instant odczytajCzas(
-            ResultSet wynik, String kolumna
+    static Instant readInstant(
+            ResultSet resultSet, String column
     ) throws SQLException {
-        LocalDateTime czas = wynik.getObject(
-                kolumna, LocalDateTime.class
+        LocalDateTime time = resultSet.getObject(
+                column, LocalDateTime.class
         );
 
-        return czas == null ? null : czas.toInstant(ZoneOffset.UTC);
+        return time == null ? null : time.toInstant(ZoneOffset.UTC);
     }
 
-    static void ustawCzas(
-            PreparedStatement zapytanie, int pozycja, Instant czas
+    static void setInstant(
+            PreparedStatement statement, int parameterIndex, Instant time
     ) throws SQLException {
-        if (czas == null) {
-            zapytanie.setNull(pozycja, Types.TIMESTAMP);
+        if (time == null) {
+            statement.setNull(parameterIndex, Types.TIMESTAMP);
         } else {
-            zapytanie.setObject(
-                    pozycja,
-                    LocalDateTime.ofInstant(czas, ZoneOffset.UTC)
+            statement.setObject(
+                    parameterIndex,
+                    LocalDateTime.ofInstant(time, ZoneOffset.UTC)
             );
         }
     }
 
-    private void sprawdzIstnienie(
-            String sql, Integer id, String opis
+    private void requireExists(
+            String sql, Integer id, String message
     ) {
-        Integer liczba = jdbcTemplate.queryForObject(
+        Integer count = jdbcTemplate.queryForObject(
                 sql, Integer.class, id
         );
 
-        if (liczba == null || liczba == 0) {
-            blad("Nie istnieje wskazany obiekt: " + opis);
+        if (count == null || count == 0) {
+            badRequest("The specified object does not exist: " + message);
         }
     }
 
-    private static void blad(String opis) {
+    private static void badRequest(String message) {
         throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, opis
+                HttpStatus.BAD_REQUEST, message
         );
     }
 }
