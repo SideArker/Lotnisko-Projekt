@@ -2,6 +2,7 @@ package pl.lotnisko.backend.controller;
 
 
 import org.springframework.web.bind.annotation.*;
+import pl.lotnisko.backend.dto.AirportResponse;
 import pl.lotnisko.backend.model.Airport;
 import pl.lotnisko.backend.repository.AirportRepository;
 import pl.lotnisko.backend.service.AirportService;
@@ -21,8 +22,8 @@ public class AirportController {
     }
 
     @GetMapping
-    public List<Airport> getAllAirports(){
-        return airportRepository.findAll();
+    public List<AirportResponse> getAllAirports(){
+        return airportService.getAllAirports();
     }
 
     @PostMapping
@@ -31,7 +32,7 @@ public class AirportController {
     }
 
     @GetMapping("/{id}")
-    public Airport getAirportById(@PathVariable Integer id){
+    public AirportResponse getAirportById(@PathVariable Integer id){
         return airportService.getAirportById(id);
     }
 
