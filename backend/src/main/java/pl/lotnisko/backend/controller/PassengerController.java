@@ -1,33 +1,63 @@
-package pl.lotnisko.backend.controller;
+package pl.lotnisko.backend.repository;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+import pl.lotnisko.backend.model.Country;
 
-import org.springframework.web.bind.annotation.*;
-import pl.lotnisko.backend.model.Passenger;
-import pl.lotnisko.backend.repository.PassengerRepository;
-import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 
-@RestController
-@RequestMapping("/api/passengers")
-public class PassengerController {
+@Repository
+public class CountryRepository {
 
-    private final PassengerRepository passengerRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public PassengerController(PassengerRepository passengerRepository) {
-        this.passengerRepository = passengerRepository;
+    public CountryRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
+    private static final String SELECT = """
+            SELECT country_code, name, phone_prefix
+            FROM countries
+            """;
 
-    @GetMapping
-    public List<Passenger> getAllPassengers(){
-        return passengerRepository.findAll();
+    private final RowMapper<Country> mapper = (resultSet, rowNumber) -> {
+        Country country = new Country();
+        country.setCountryCode(resultSet.getString("country_code"));
+        country.setName(resultSet.getString("name"));
+        country.setPhonePrefix(resultSet.getString("phone_prefix"));
+        return country;
+    };
+
+    public List<Country> findAll() {
+        return jdbcTemplate.query(SELECT, mapper);
     }
 
-    @PostMapping
-    public Passenger addPassenger(@Valid @RequestBody Passenger request){
-        return passengerRepository.save(request);
+    public Optional<Country> findById(String countryCode) {
+        return jdbcTemplate.query(
+                SELECT + " WHERE country_code = ?",
+                mapper,
+                countryCode
+        ).stream().findFirst();
     }
 
+    public Country save(Country country) {
+        String sql = """
+                INSERT INTO countries (country_code, name, phone_prefix)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE name = ?, phone_prefix = ?
+                """;
 
+        jdbcTemplate.update(
+                sql,
+                country.getCountryCode(),
+                country.getName(),
+                country.getPhonePrefix(),
+                country.getName(),
+                country.getPhonePrefix()
+        );
 
+        return country;
+    }
 }
