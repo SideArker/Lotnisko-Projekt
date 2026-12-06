@@ -1,6 +1,5 @@
 package pl.lotnisko.backend.controller;
 
-
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,22 +18,24 @@ public class PassengerController {
     private final PassengerRepository passengerRepository;
     private final PassengerService passengerService;
 
-    public PassengerController(PassengerRepository passengerRepository, PassengerService passengerService) {
+    public PassengerController(
+            PassengerRepository passengerRepository,
+            PassengerService passengerService
+    ) {
         this.passengerRepository = passengerRepository;
         this.passengerService = passengerService;
     }
 
     @GetMapping
-    public List<Passenger> getAllPassengers(){
+    public List<Passenger> getAllPassengers() {
         return passengerRepository.findAll();
     }
 
     @PostMapping
-    public ResponseEntity<Void> addPassenger(@Valid @RequestBody CreatePassengerRequest request){
-        Passenger passenger = passengerService.createPassenger(request);
+    public ResponseEntity<Void> addPassenger(
+            @Valid @RequestBody CreatePassengerRequest request
+    ) {
+        passengerService.createPassenger(request);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
-
-
-
 }
