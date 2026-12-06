@@ -11,6 +11,7 @@ import pl.lotnisko.backend.model.Country;
 
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class AirportRepository {
@@ -54,6 +55,12 @@ public class AirportRepository {
 
     public List<Airport> findAll() {
         return jdbcTemplate.query(SELECT, mapper);
+    }
+
+    public Optional<Airport> findById(Integer id) {
+        return jdbcTemplate.query(
+                SELECT + " WHERE a.airport_id = ?", mapper, id
+        ).stream().findFirst();
     }
 
     public Airport save(Airport airport) {

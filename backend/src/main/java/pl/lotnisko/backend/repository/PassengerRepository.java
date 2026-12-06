@@ -74,7 +74,12 @@ public class PassengerRepository {
 
         validateText(passenger.getFirstName(), 100, "firstName");
         validateText(passenger.getLastName(), 100, "lastName");
-        validateText(passenger.getPhoneNumber(), 20, "phoneNumber");
+        String phoneNumber = passenger.getPhoneNumber();
+        if (phoneNumber != null && phoneNumber.length() > 20) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Field phoneNumber has a maximum length of 20 characters"
+            );
+        }
         validateText(passenger.getEmail(), 255, "email");
 
         String countryCode = passenger.getCitizenshipCountry().getCountryCode();
