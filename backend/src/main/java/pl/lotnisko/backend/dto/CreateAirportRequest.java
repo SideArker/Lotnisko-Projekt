@@ -2,15 +2,16 @@ package pl.lotnisko.backend.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 
 public class CreateAirportRequest {
 
     @NotBlank
-    @Size(min = 3,max = 3)
+    @Pattern(regexp = "[A-Z]{3}", message = "must be 3 uppercase letters")
     private String iataCode;
 
     @NotBlank
-    @Size(min = 4,max = 4)
+    @Pattern(regexp = "[A-Z]{4}", message = "must be 4 uppercase letters")
     private String icaoCode;
 
     @NotBlank
