@@ -1,13 +1,13 @@
 package pl.lotnisko.backend.repository;
 
 import org.springframework.dao.DuplicateKeyException;
-import pl.lotnisko.backend.exception.ConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.server.ResponseStatusException;
+import pl.lotnisko.backend.exception.ConflictException;
 import pl.lotnisko.backend.model.Airport;
 import pl.lotnisko.backend.model.Country;
 
@@ -141,7 +141,7 @@ public class AirportRepository {
             throw new ConflictException(
                     "Airport with IATA code " + airport.getIataCode()
                             + " or ICAO code " + airport.getIcaoCode()
-                            + " already exists"
+                            + " already exists", exception
             );
         }
 

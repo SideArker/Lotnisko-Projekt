@@ -1,8 +1,10 @@
 package pl.lotnisko.backend.repository;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.exception.ConflictException;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.model.Ticket;
@@ -94,9 +96,7 @@ public class TicketRepository {
 
     public Ticket save(Ticket ticket) {
         if (ticket.getTicketId() != null) {
-            throw new IllegalArgumentException(
-                    "This method only creates new tickets"
-            );
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Do not provide ticketId when creating a ticket");
         }
 
         UUID id = UUID.randomUUID();
@@ -133,7 +133,7 @@ public class TicketRepository {
             });
         } catch (DuplicateKeyException exception) {
             throw new ConflictException(
-                    "This seat or passenger is already assigned to the flight"
+                    "This seat or passenger is already assigned to the flight", exception
             );
         }
 
