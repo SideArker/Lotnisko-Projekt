@@ -26,22 +26,29 @@ public class AirportRepository {
                    a.name AS airport_name, a.city,
                    c.country_code, c.name AS country_name, c.phone_prefix
             FROM airports a
-            JOIN countries c ON c.country_code = a.country_code
+            LEFT JOIN countries c ON c.country_code = a.country_code
             """;
 
     private final RowMapper<Airport> mapper = (resultSet, rowNumber) -> {
-        Country country = new Country();
-        country.setCountryCode(resultSet.getString("country_code"));
-        country.setName(resultSet.getString("country_name"));
-        country.setPhonePrefix(resultSet.getString("phone_prefix"));
-
         Airport airport = new Airport();
         airport.setAirportId(resultSet.getInt("airport_id"));
         airport.setIataCode(resultSet.getString("iata_code"));
         airport.setIcaoCode(resultSet.getString("icao_code"));
         airport.setName(resultSet.getString("airport_name"));
         airport.setCity(resultSet.getString("city"));
-        airport.setCountry(country);
+
+        String countryCode = resultSet.getString("country_code");
+
+        if (countryCode != null) {
+            Country country = new Country();
+            country.setCountryCode(countryCode);
+            country.setName(resultSet.getString("country_name"));
+            country.setPhonePrefix(resultSet.getString("phone_prefix"));
+            airport.setCountry(country);
+        } else {
+            airport.setCountry(null);
+        }
+
         return airport;
     };
 
@@ -52,14 +59,16 @@ public class AirportRepository {
     public Airport save(Airport airport) {
         if (airport.getAirportId() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Do not provide airportId when creating an airport"
+                    HttpStatus.BAD_REQUEST,
+                    "Do not provide airportId when creating an airport"
             );
         }
 
         if (airport.getCountry() == null
                 || airport.getCountry().getCountryCode() == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide country.countryCode"
+                    HttpStatus.BAD_REQUEST,
+                    "Provide country.countryCode"
             );
         }
 
@@ -73,7 +82,8 @@ public class AirportRepository {
 
         if (count == null || count == 0) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The specified country does not exist"
+                    HttpStatus.BAD_REQUEST,
+                    "The specified country does not exist"
             );
         }
 
@@ -90,12 +100,14 @@ public class AirportRepository {
         if (airport.getName() == null || airport.getName().isBlank()
                 || airport.getCity() == null || airport.getCity().isBlank()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide an airport name and city"
+                    HttpStatus.BAD_REQUEST,
+                    "Provide an airport name and city"
             );
         }
 
         String sql = """
-                INSERT INTO airports (iata_code, icao_code, name, city, country_code)
+                INSERT INTO airports
+                    (iata_code, icao_code, name, city, country_code)
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
@@ -103,20 +115,25 @@ public class AirportRepository {
 
         jdbcTemplate.update(connection -> {
             var statement = connection.prepareStatement(
-                    sql, Statement.RETURN_GENERATED_KEYS
+                    sql,
+                    Statement.RETURN_GENERATED_KEYS
             );
+
             statement.setString(1, airport.getIataCode());
             statement.setString(2, airport.getIcaoCode());
             statement.setString(3, airport.getName());
             statement.setString(4, airport.getCity());
             statement.setString(5, countryCode);
+
             return statement;
         }, keyHolder);
 
         Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("The database did not return the generated airport ID");
+            throw new IllegalStateException(
+                    "The database did not return the generated airport ID"
+            );
         }
 
         return jdbcTemplate.queryForObject(

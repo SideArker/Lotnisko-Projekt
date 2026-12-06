@@ -59,8 +59,12 @@ public class LoungeVisitRepository {
         LoungeAccess access = new LoungeAccess();
         access.setAccessId(resultSet.getInt("access_id"));
         access.setAccessType(resultSet.getString("access_type"));
-        access.setValidFrom(resultSet.getObject("valid_from", LocalDate.class));
-        access.setValidUntil(resultSet.getObject("valid_until", LocalDate.class));
+        access.setValidFrom(
+                resultSet.getObject("valid_from", LocalDate.class)
+        );
+        access.setValidUntil(
+                resultSet.getObject("valid_until", LocalDate.class)
+        );
         access.setPassenger(passenger);
 
         Terminal terminal = new Terminal();
@@ -100,7 +104,8 @@ public class LoungeVisitRepository {
                 id
         ).stream().findFirst().orElseThrow(
                 () -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Visit not found"
+                        HttpStatus.NOT_FOUND,
+                        "Visit not found"
                 )
         );
     }
@@ -141,6 +146,24 @@ public class LoungeVisitRepository {
 
         if (accessIds.isEmpty()) {
             badRequest("The specified access entitlement does not exist");
+        }
+
+        if (visit.getExitTime() == null) {
+            Long openVisitCount = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COUNT(*) FROM lounge_visits
+                    WHERE access_id = ? AND exit_time IS NULL
+                    """,
+                    Long.class,
+                    accessId
+            );
+
+            if (openVisitCount != null && openVisitCount > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This access entitlement already has an open visit"
+                );
+            }
         }
 
         lockLounge(loungeId);
@@ -184,7 +207,8 @@ public class LoungeVisitRepository {
 
             if (limit != null && occupied != null && occupied >= limit) {
                 throw new ResponseStatusException(
-                        HttpStatus.CONFLICT, "The lounge is full"
+                        HttpStatus.CONFLICT,
+                        "The lounge is full"
                 );
             }
         }
@@ -199,7 +223,8 @@ public class LoungeVisitRepository {
 
         jdbcTemplate.update(connection -> {
             var statement = connection.prepareStatement(
-                    sql, Statement.RETURN_GENERATED_KEYS
+                    sql,
+                    Statement.RETURN_GENERATED_KEYS
             );
 
             statement.setInt(1, accessId);
@@ -217,7 +242,9 @@ public class LoungeVisitRepository {
         Number id = keyHolder.getKey();
 
         if (id == null) {
-            throw new IllegalStateException("The database did not return the generated visit ID");
+            throw new IllegalStateException(
+                    "The database did not return the generated visit ID"
+            );
         }
 
         return findById(id.intValue());
@@ -237,7 +264,8 @@ public class LoungeVisitRepository {
 
         if (loungeIds.isEmpty()) {
             throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Visit not found"
+                    HttpStatus.NOT_FOUND,
+                    "Visit not found"
             );
         }
 
@@ -254,7 +282,8 @@ public class LoungeVisitRepository {
 
         if (visitIds.isEmpty()) {
             throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Visit not found"
+                    HttpStatus.NOT_FOUND,
+                    "Visit not found"
             );
         }
 
@@ -262,7 +291,8 @@ public class LoungeVisitRepository {
 
         if (visit.getExitTime() != null) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "The visit is already closed"
+                    HttpStatus.CONFLICT,
+                    "The visit is already closed"
             );
         }
 
@@ -296,6 +326,8 @@ public class LoungeVisitRepository {
     }
 
     private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, message
+        );
     }
 }
