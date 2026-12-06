@@ -1,5 +1,7 @@
 package pl.lotnisko.backend.repository;
 
+import org.springframework.dao.DuplicateKeyException;
+import pl.lotnisko.backend.exception.ConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -120,20 +122,28 @@ public class AirportRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        jdbcTemplate.update(connection -> {
-            var statement = connection.prepareStatement(
-                    sql,
-                    Statement.RETURN_GENERATED_KEYS
+        try {
+            jdbcTemplate.update(connection -> {
+                var statement = connection.prepareStatement(
+                        sql,
+                        Statement.RETURN_GENERATED_KEYS
+                );
+
+                statement.setString(1, airport.getIataCode());
+                statement.setString(2, airport.getIcaoCode());
+                statement.setString(3, airport.getName());
+                statement.setString(4, airport.getCity());
+                statement.setString(5, countryCode);
+
+                return statement;
+            }, keyHolder);
+        } catch (DuplicateKeyException exception) {
+            throw new ConflictException(
+                    "Airport with IATA code " + airport.getIataCode()
+                            + " or ICAO code " + airport.getIcaoCode()
+                            + " already exists"
             );
-
-            statement.setString(1, airport.getIataCode());
-            statement.setString(2, airport.getIcaoCode());
-            statement.setString(3, airport.getName());
-            statement.setString(4, airport.getCity());
-            statement.setString(5, countryCode);
-
-            return statement;
-        }, keyHolder);
+        }
 
         Number id = keyHolder.getKey();
 
