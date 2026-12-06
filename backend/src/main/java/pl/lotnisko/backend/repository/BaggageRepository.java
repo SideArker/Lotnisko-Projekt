@@ -55,9 +55,7 @@ public class BaggageRepository {
         );
 
         Ticket ticket = new Ticket();
-        ticket.setTicketId(
-                TicketRepository.readUuid(resultSet.getObject("ticket_id"))
-        );
+        ticket.setTicketId(UUID.fromString(resultSet.getString("ticket_id")));
         ticket.setPassenger(passenger);
         ticket.setFlight(FlightRepository.mapFlight(resultSet));
         ticket.setSeatNumber(resultSet.getString("seat_number"));
@@ -134,31 +132,12 @@ public class BaggageRepository {
             badRequest("Invalid baggage status");
         }
 
-        String idColumnType = jdbcTemplate.queryForObject(
-                """
-                SELECT DATA_TYPE FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                  AND TABLE_NAME = 'tickets'
-                  AND COLUMN_NAME = 'ticket_id'
-                """,
-                String.class
-        );
-
-        if (idColumnType == null || !List.of(
-                "uuid", "binary", "varbinary", "char", "varchar"
-        ).contains(idColumnType)) {
-            throw new IllegalStateException(
-                    "Unsupported ticket ID column type: " + idColumnType
-            );
-        }
-
-        UUID ticketId = baggage.getTicket().getTicketId();
-        Object databaseId = TicketRepository.toDatabaseId(ticketId, idColumnType);
+        String ticketId = baggage.getTicket().getTicketId().toString();
 
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM tickets WHERE ticket_id = ?",
                 Integer.class,
-                databaseId
+                ticketId
         );
 
         if (count == null || count == 0) {
@@ -179,12 +158,7 @@ public class BaggageRepository {
                         sql, Statement.RETURN_GENERATED_KEYS
                 );
 
-                if (databaseId instanceof byte[] bytes) {
-                    statement.setBytes(1, bytes);
-                } else {
-                    statement.setString(1, databaseId.toString());
-                }
-
+                statement.setString(1, ticketId);
                 statement.setString(2, baggage.getTagNumber());
                 statement.setBigDecimal(3, baggage.getWeightKg());
                 statement.setString(4, baggage.getBaggageType());

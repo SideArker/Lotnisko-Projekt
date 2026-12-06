@@ -38,7 +38,6 @@ public class AirportService {
         Country country = airport.getCountry();
 
 
-        /* For now. Country validation later */
         if (country != null) {
             airportResponse.setCountryCode(country.getCountryCode());
         }

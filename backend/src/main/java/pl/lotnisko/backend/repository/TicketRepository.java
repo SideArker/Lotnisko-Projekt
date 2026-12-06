@@ -7,7 +7,6 @@ import pl.lotnisko.backend.exception.ConflictException;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.model.Ticket;
 
-import java.nio.ByteBuffer;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -46,12 +45,10 @@ public class TicketRepository {
     }
 
     public Optional<Ticket> findById(UUID id) {
-        Object parameter = toDatabaseId(id, getIdColumnType());
-
         return jdbcTemplate.query(
                 SELECT + " WHERE tk.ticket_id = ?",
                 (resultSet, rowNumber) -> mapTicket(resultSet),
-                parameter
+                id.toString()
         ).stream().findFirst();
     }
 
@@ -103,7 +100,6 @@ public class TicketRepository {
         }
 
         UUID id = UUID.randomUUID();
-        String type = getIdColumnType();
 
         String sql = """
                 INSERT INTO tickets (
@@ -117,14 +113,7 @@ public class TicketRepository {
             jdbcTemplate.update(connection -> {
                 var statement = connection.prepareStatement(sql);
 
-                Object parameter = toDatabaseId(id, type);
-
-                if (parameter instanceof byte[] bytes) {
-                    statement.setBytes(1, bytes);
-                } else {
-                    statement.setString(1, parameter.toString());
-                }
-
+                statement.setString(1, id.toString());
                 statement.setInt(
                         2, ticket.getPassenger().getPassengerId()
                 );
@@ -160,58 +149,6 @@ public class TicketRepository {
         return count != null && count > 0;
     }
 
-    private String getIdColumnType() {
-        String type = jdbcTemplate.queryForObject(
-                """
-                SELECT DATA_TYPE FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                  AND TABLE_NAME = 'tickets'
-                  AND COLUMN_NAME = 'ticket_id'
-                """,
-                String.class
-        );
-
-        if (type == null || !List.of(
-                "uuid", "binary", "varbinary", "char", "varchar"
-        ).contains(type)) {
-            throw new IllegalStateException(
-                    "Expected a UUID-compatible tickets.ticket_id column, found: " + type
-            );
-        }
-
-        return type;
-    }
-
-    static Object toDatabaseId(UUID id, String type) {
-        if (type.equals("binary") || type.equals("varbinary")) {
-            return ByteBuffer.allocate(16)
-                    .putLong(id.getMostSignificantBits())
-                    .putLong(id.getLeastSignificantBits())
-                    .array();
-        }
-
-        return id.toString();
-    }
-
-    static UUID readUuid(Object value) {
-        if (value instanceof UUID id) {
-            return id;
-        }
-
-        if (value instanceof byte[] bytes) {
-            if (bytes.length != 16) {
-                throw new IllegalStateException(
-                        "Invalid UUID length"
-                );
-            }
-
-            ByteBuffer buffer = ByteBuffer.wrap(bytes);
-            return new UUID(buffer.getLong(), buffer.getLong());
-        }
-
-        return UUID.fromString(value.toString());
-    }
-
     private static Ticket mapTicket(
             ResultSet resultSet
     ) throws SQLException {
@@ -228,9 +165,7 @@ public class TicketRepository {
         );
 
         Ticket ticket = new Ticket();
-        ticket.setTicketId(
-                readUuid(resultSet.getObject("ticket_id"))
-        );
+        ticket.setTicketId(UUID.fromString(resultSet.getString("ticket_id")));
         ticket.setPassenger(passenger);
         ticket.setFlight(FlightRepository.mapFlight(resultSet));
         ticket.setSeatNumber(resultSet.getString("seat_number"));
