@@ -7,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.CreateTicketRequest;
 import pl.lotnisko.backend.exception.ConflictException;
-import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Flight;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.model.Ticket;
@@ -54,19 +53,11 @@ public class TicketService {
 
         Flight flight = flightRepository
                 .findByIdForUpdate(request.getFlightId())
-                .orElseThrow(
-                        () -> new ResourceNotFoundException(
-                                "Flight not found"
-                        )
-                );
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified flight does not exist"));
 
         Passenger passenger = passengerRepository
                 .findById(request.getPassengerId())
-                .orElseThrow(
-                        () -> new ResourceNotFoundException(
-                                "Passenger not found"
-                        )
-                );
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified passenger does not exist"));
 
         if ("cancelled".equals(flight.getStatus())) {
             throw new ConflictException(

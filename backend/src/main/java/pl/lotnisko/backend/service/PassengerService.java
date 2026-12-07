@@ -1,9 +1,10 @@
 package pl.lotnisko.backend.service;
 
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.CreatePassengerRequest;
-import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.repository.CountryRepository;
@@ -23,7 +24,7 @@ public class PassengerService {
     public Passenger createPassenger(CreatePassengerRequest request){
 
         Country country = countryRepository.findById(request.getCountryCode())
-                .orElseThrow(() -> new ResourceNotFoundException("Country not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified country does not exist"));
 
 
         Passenger passenger = new Passenger();

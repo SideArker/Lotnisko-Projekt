@@ -1,9 +1,10 @@
 package pl.lotnisko.backend.exception;
 
-public class ResourceNotFoundException extends RuntimeException{
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
-    public ResourceNotFoundException(String message){
-        super(message);
+public class ResourceNotFoundException extends ResponseStatusException {
+    public ResourceNotFoundException(String message) {
+        super(HttpStatus.NOT_FOUND, message);
     }
-
 }

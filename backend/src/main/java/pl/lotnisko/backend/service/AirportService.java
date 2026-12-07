@@ -1,7 +1,9 @@
 package pl.lotnisko.backend.service;
 
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.AirportResponse;
 import pl.lotnisko.backend.dto.CreateAirportRequest;
 import pl.lotnisko.backend.exception.ResourceNotFoundException;
@@ -38,7 +40,6 @@ public class AirportService {
         Country country = airport.getCountry();
 
 
-        /* For now. Country validation later */
         if (country != null) {
             airportResponse.setCountryCode(country.getCountryCode());
         }
@@ -66,7 +67,8 @@ public class AirportService {
 
     public Airport createAirport(CreateAirportRequest request) {
         Airport airport = new Airport();
-        Country country = countryRepository.findById(request.getCountryCode()).orElseThrow(() -> new ResourceNotFoundException("Country not found: " + request.getCountryCode()));
+        Country country = countryRepository.findById(request.getCountryCode())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified country does not exist"));
 
         airport.setName(request.getName());
         airport.setCity(request.getCity());
