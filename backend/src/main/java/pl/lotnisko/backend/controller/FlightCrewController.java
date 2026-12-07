@@ -1,28 +1,32 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import pl.lotnisko.backend.model.FlightCrew;
-import pl.lotnisko.backend.repository.FlightCrewRepository;
-
-import java.util.List;
+import pl.lotnisko.backend.dto.CreateFlightCrewRequest;
+import pl.lotnisko.backend.dto.FlightCrewResponse;
+import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.service.FlightCrewService;
 
 @RestController
 @RequestMapping("/api/flight-crew")
 public class FlightCrewController {
+    private final FlightCrewService service;
 
-    private final FlightCrewRepository flightCrewRepository;
-
-    public FlightCrewController(FlightCrewRepository flightCrewRepository) {
-        this.flightCrewRepository = flightCrewRepository;
+    public FlightCrewController(FlightCrewService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<FlightCrew> getAllCrew() {
-        return flightCrewRepository.findAll();
+    public PageResponse<FlightCrewResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
-    public FlightCrew addCrew(@RequestBody FlightCrew request) {
-        return flightCrewRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public FlightCrewResponse create(@Valid @RequestBody CreateFlightCrewRequest request) {
+        return service.create(request);
     }
 }

@@ -1,17 +1,13 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.*;
 
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -102,114 +98,9 @@ public class FlightCrewRepository {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public FlightCrew save(FlightCrew assignment) {
-        if (assignment.getFlightCrewId() != null) {
-            badRequest("Do not provide flightCrewId");
-        }
-
-        if (assignment.getFlight() == null
-                || assignment.getFlight().getFlightId() == null
-                || assignment.getEmployee() == null
-                || assignment.getEmployee().getEmployeeId() == null) {
-            badRequest("Provide flight.flightId and employee.employeeId");
-        }
-
-        if (assignment.getRole() == null
-                || !List.of(
-                "captain", "first_officer", "cabin_crew", "ground_staff"
-        ).contains(assignment.getRole())) {
-            badRequest("Invalid crew role");
-        }
-
-        if (assignment.getDutyStart() == null
-                || assignment.getDutyEnd() == null
-                || !assignment.getDutyEnd().isAfter(assignment.getDutyStart())) {
-            badRequest("Duty end must be after duty start");
-        }
-
-        if (assignment.getStatus() == null) {
-            assignment.setStatus("assigned");
-        }
-
-        if (!List.of(
-                "assigned", "confirmed", "completed", "cancelled"
-        ).contains(assignment.getStatus())) {
-            badRequest("Invalid crew assignment status");
-        }
-
         Integer flightId = assignment.getFlight().getFlightId();
         Integer employeeId = assignment.getEmployee().getEmployeeId();
-
-        List<Integer> flightIds = jdbcTemplate.query(
-                "SELECT flight_id FROM flights WHERE flight_id = ? FOR UPDATE",
-                (resultSet, rowNumber) -> resultSet.getInt("flight_id"),
-                flightId
-        );
-
-        if (flightIds.isEmpty()) {
-            badRequest("The specified flight does not exist");
-        }
-
-        List<Integer> employeeIds = jdbcTemplate.query(
-                """
-                SELECT employee_id FROM employees
-                WHERE employee_id = ? FOR UPDATE
-                """,
-                (resultSet, rowNumber) -> resultSet.getInt("employee_id"),
-                employeeId
-        );
-
-        if (employeeIds.isEmpty()) {
-            badRequest("The specified employee does not exist");
-        }
-
-        if (!"ground_staff".equals(assignment.getRole())) {
-            Integer matchingAirlines = jdbcTemplate.queryForObject(
-                    """
-                    SELECT COUNT(*)
-                    FROM employees e
-                    JOIN flights f ON f.flight_id = ?
-                    JOIN aircraft a ON a.aircraft_id = f.aircraft_id
-                    WHERE e.employee_id = ?
-                      AND e.airline_id = a.airline_id
-                    """,
-                    Integer.class,
-                    flightId,
-                    employeeId
-            );
-
-            if (matchingAirlines == null || matchingAirlines == 0) {
-                badRequest("Flight crew must belong to the aircraft airline");
-            }
-        }
-
-        if (!"cancelled".equals(assignment.getStatus())) {
-            Integer overlapCount = jdbcTemplate.queryForObject(
-                    """
-                    SELECT COUNT(*) FROM flight_crew
-                    WHERE employee_id = ?
-                      AND status <> 'cancelled'
-                      AND duty_start < ?
-                      AND duty_end > ?
-                    """,
-                    Integer.class,
-                    employeeId,
-                    LocalDateTime.ofInstant(
-                            assignment.getDutyEnd(), ZoneOffset.UTC
-                    ),
-                    LocalDateTime.ofInstant(
-                            assignment.getDutyStart(), ZoneOffset.UTC
-                    )
-            );
-
-            if (overlapCount != null && overlapCount > 0) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "The employee already has an overlapping duty"
-                );
-            }
-        }
 
         String sql = """
                 INSERT INTO flight_crew
@@ -219,32 +110,25 @@ public class FlightCrewRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS
-                );
-
-                statement.setInt(1, flightId);
-                statement.setInt(2, employeeId);
-                statement.setString(3, assignment.getRole());
-                FlightRepository.setInstant(
-                        statement, 4, assignment.getDutyStart()
-                );
-                FlightRepository.setInstant(
-                        statement, 5, assignment.getDutyEnd()
-                );
-                statement.setString(6, assignment.getStatus());
-
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "The employee is already assigned to this flight",
-                    exception
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
             );
-        }
+
+            statement.setInt(1, flightId);
+            statement.setInt(2, employeeId);
+            statement.setString(3, assignment.getRole());
+            FlightRepository.setInstant(
+                    statement, 4, assignment.getDutyStart()
+            );
+            FlightRepository.setInstant(
+                    statement, 5, assignment.getDutyEnd()
+            );
+            statement.setString(6, assignment.getStatus());
+
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
 
@@ -259,7 +143,45 @@ public class FlightCrewRepository {
         );
     }
 
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    public List<FlightCrew> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY fc.flight_crew_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
+    }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM flight_crew", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public boolean lockFlight(Integer flightId) {
+        return !jdbcTemplate.query(
+                "SELECT flight_id FROM flights WHERE flight_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("flight_id"), flightId).isEmpty();
+    }
+
+    public boolean lockEmployee(Integer employeeId) {
+        return !jdbcTemplate.query(
+                "SELECT employee_id FROM employees WHERE employee_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("employee_id"), employeeId).isEmpty();
+    }
+
+    public boolean matchesAirline(Integer flightId, Integer employeeId) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM employees e
+                JOIN flights f ON f.flight_id = ?
+                JOIN aircraft a ON a.aircraft_id = f.aircraft_id
+                WHERE e.employee_id = ? AND e.airline_id = a.airline_id
+                """, Integer.class, flightId, employeeId);
+        return count != null && count > 0;
+    }
+
+    public boolean hasOverlappingDuty(Integer employeeId, Instant dutyStart, Instant dutyEnd) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flight_crew
+                WHERE employee_id = ? AND status <> 'cancelled'
+                  AND duty_start < ? AND duty_end > ?
+                """, Integer.class, employeeId,
+                LocalDateTime.ofInstant(dutyEnd, ZoneOffset.UTC),
+                LocalDateTime.ofInstant(dutyStart, ZoneOffset.UTC));
+        return count != null && count > 0;
     }
 }
