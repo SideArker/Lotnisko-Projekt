@@ -2,7 +2,7 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Terminal;
-import pl.lotnisko.backend.repository.TerminalRepository;
+import pl.lotnisko.backend.service.TerminalService;
 
 import java.util.List;
 
@@ -10,19 +10,19 @@ import java.util.List;
 @RequestMapping("/api/terminals")
 public class TerminalController {
 
-    private final TerminalRepository terminalRepository;
+    private final TerminalService terminalService;
 
-    public TerminalController(TerminalRepository terminalRepository) {
-        this.terminalRepository = terminalRepository;
+    public TerminalController(TerminalService terminalService) {
+        this.terminalService = terminalService;
     }
 
     @GetMapping
     public List<Terminal> getAllTerminals() {
-        return terminalRepository.findAll();
+        return terminalService.findAll();
     }
 
     @PostMapping
     public Terminal addTerminal(@RequestBody Terminal request) {
-        return terminalRepository.save(request);
+        return terminalService.save(request);
     }
 }

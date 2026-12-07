@@ -3,7 +3,7 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Airline;
-import pl.lotnisko.backend.repository.AirlineRepository;
+import pl.lotnisko.backend.service.AirlineService;
 
 import java.util.List;
 
@@ -11,20 +11,20 @@ import java.util.List;
 @RequestMapping("/api/airlines")
 public class AirlineController {
 
-    private final AirlineRepository airlineRepository;
+    private final AirlineService airlineService;
 
-    public AirlineController(AirlineRepository airlineRepository) {
-        this.airlineRepository = airlineRepository;
+    public AirlineController(AirlineService airlineService) {
+        this.airlineService = airlineService;
     }
 
     @GetMapping
     public List<Airline> getAllAirlines(){
-        return airlineRepository.findAll();
+        return airlineService.findAll();
     }
 
     @PostMapping
     public Airline addAirline(@RequestBody Airline request){
-        return airlineRepository.save(request);
+        return airlineService.save(request);
     }
 
 

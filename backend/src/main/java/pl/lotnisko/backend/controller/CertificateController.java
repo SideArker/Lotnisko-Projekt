@@ -3,7 +3,7 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Certificate;
-import pl.lotnisko.backend.repository.CertificateRepository;
+import pl.lotnisko.backend.service.CertificateService;
 
 import java.util.List;
 
@@ -11,20 +11,20 @@ import java.util.List;
 @RequestMapping("/api/certificates")
 public class CertificateController {
 
-    private final CertificateRepository certificateRepository;
+    private final CertificateService certificateService;
 
-    public CertificateController(CertificateRepository certificateRepository) {
-        this.certificateRepository = certificateRepository;
+    public CertificateController(CertificateService certificateService) {
+        this.certificateService = certificateService;
     }
 
     @GetMapping
     public List<Certificate> getAllCertificates(){
-        return certificateRepository.findAll();
+        return certificateService.findAll();
     }
 
     @PostMapping
     public Certificate addCertificate(@RequestBody Certificate request){
-        return certificateRepository.save(request);
+        return certificateService.save(request);
     }
 
 }

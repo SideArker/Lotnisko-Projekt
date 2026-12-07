@@ -2,7 +2,7 @@ package pl.lotnisko.backend.controller;
 
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.model.Lounge;
-import pl.lotnisko.backend.repository.LoungeRepository;
+import pl.lotnisko.backend.service.LoungeService;
 
 import java.util.List;
 
@@ -10,19 +10,19 @@ import java.util.List;
 @RequestMapping("/api/lounges")
 public class LoungeController {
 
-    private final LoungeRepository loungeRepository;
+    private final LoungeService loungeService;
 
-    public LoungeController(LoungeRepository loungeRepository) {
-        this.loungeRepository = loungeRepository;
+    public LoungeController(LoungeService loungeService) {
+        this.loungeService = loungeService;
     }
 
     @GetMapping
     public List<Lounge> getAllLounges() {
-        return loungeRepository.findAll();
+        return loungeService.findAll();
     }
 
     @PostMapping
     public Lounge addLounge(@RequestBody Lounge request) {
-        return loungeRepository.save(request);
+        return loungeService.save(request);
     }
 }
