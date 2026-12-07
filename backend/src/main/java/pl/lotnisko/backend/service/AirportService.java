@@ -1,23 +1,23 @@
 package pl.lotnisko.backend.service;
 
-
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.AirportResponse;
 import pl.lotnisko.backend.dto.CreateAirportRequest;
+import pl.lotnisko.backend.exception.ConflictException;
 import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Airport;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.repository.AirportRepository;
 import pl.lotnisko.backend.repository.CountryRepository;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class AirportService {
-
     private final AirportRepository airportRepository;
     private final CountryRepository countryRepository;
 
@@ -29,56 +29,41 @@ public class AirportService {
     public AirportResponse getAirportById(Integer id) {
         Airport airport = airportRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Airport not found: " + id));
-
         return toResponse(airport);
-
     }
-
-
-    private AirportResponse toResponse(Airport airport) {
-        AirportResponse airportResponse = new AirportResponse();
-        Country country = airport.getCountry();
-
-
-        if (country != null) {
-            airportResponse.setCountryCode(country.getCountryCode());
-        }
-
-
-        airportResponse.setAirportId(airport.getAirportId());
-        airportResponse.setCity(airport.getCity());
-        airportResponse.setIataCode(airport.getIataCode());
-        airportResponse.setIcaoCode(airport.getIcaoCode());
-        airportResponse.setName(airport.getName());
-
-        return airportResponse;
-
-    }
-
 
     public List<AirportResponse> getAllAirports() {
-        List<AirportResponse> airportResponseList = new ArrayList<>();
-        for (Airport airport : airportRepository.findAll()) {
-            airportResponseList.add(toResponse(airport));
-        }
-
-        return airportResponseList;
+        return airportRepository.findAll().stream().map(this::toResponse).toList();
     }
 
-    public Airport createAirport(CreateAirportRequest request) {
-        Airport airport = new Airport();
+    @Transactional
+    public AirportResponse createAirport(CreateAirportRequest request) {
         Country country = countryRepository.findById(request.getCountryCode())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified country does not exist"));
-
+        Airport airport = new Airport();
         airport.setName(request.getName());
         airport.setCity(request.getCity());
         airport.setCountry(country);
         airport.setIataCode(request.getIataCode());
         airport.setIcaoCode(request.getIcaoCode());
-
-        return airportRepository.save(airport);
-
-
+        try {
+            return toResponse(airportRepository.save(airport));
+        } catch (DuplicateKeyException exception) {
+            throw new ConflictException("Airport with IATA code " + airport.getIataCode()
+                    + " or ICAO code " + airport.getIcaoCode() + " already exists", exception);
+        }
     }
 
+    private AirportResponse toResponse(Airport airport) {
+        AirportResponse response = new AirportResponse();
+        response.setAirportId(airport.getAirportId());
+        response.setCity(airport.getCity());
+        response.setIataCode(airport.getIataCode());
+        response.setIcaoCode(airport.getIcaoCode());
+        response.setName(airport.getName());
+        if (airport.getCountry() != null) {
+            response.setCountryCode(airport.getCountry().getCountryCode());
+        }
+        return response;
+    }
 }

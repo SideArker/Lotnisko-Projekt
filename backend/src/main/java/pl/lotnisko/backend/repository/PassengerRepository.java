@@ -1,12 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.model.Passenger;
 
@@ -58,42 +55,7 @@ public class PassengerRepository {
     }
 
     public Passenger save(Passenger passenger) {
-        if (passenger.getPassengerId() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Do not provide passengerId"
-            );
-        }
-
-        if (passenger.getCitizenshipCountry() == null
-                || passenger.getCitizenshipCountry().getCountryCode() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Provide citizenshipCountry.countryCode"
-            );
-        }
-
-        validateText(passenger.getFirstName(), 100, "firstName");
-        validateText(passenger.getLastName(), 100, "lastName");
-        String phoneNumber = passenger.getPhoneNumber();
-        if (phoneNumber != null && phoneNumber.length() > 20) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Field phoneNumber has a maximum length of 20 characters"
-            );
-        }
-        validateText(passenger.getEmail(), 255, "email");
-
         String countryCode = passenger.getCitizenshipCountry().getCountryCode();
-
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM countries WHERE country_code = ?",
-                Integer.class, countryCode
-        );
-
-        if (count == null || count == 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The specified country does not exist"
-            );
-        }
 
         String sql = """
                 INSERT INTO passengers
@@ -104,23 +66,18 @@ public class PassengerRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS
-                );
-                statement.setString(1, passenger.getFirstName());
-                statement.setString(2, passenger.getLastName());
-                statement.setString(3, passenger.getPhoneNumber());
-                statement.setString(4, passenger.getEmail());
-                statement.setString(5, countryCode);
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "This email address is already in use", exception
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
             );
-        }
+            statement.setString(1, passenger.getFirstName());
+            statement.setString(2, passenger.getLastName());
+            statement.setString(3, passenger.getPhoneNumber());
+            statement.setString(4, passenger.getEmail());
+            statement.setString(5, countryCode);
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
         if (id == null) {
@@ -132,12 +89,12 @@ public class PassengerRepository {
         );
     }
 
-    private void validateText(String text, int limit, String field) {
-        if (text == null || text.isBlank() || text.length() > limit) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Field " + field + " is required, maximum length: " + limit + " characters"
-            );
-        }
+    public List<Passenger> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY p.passenger_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
+    }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM passengers", Long.class);
+        return count == null ? 0 : count;
     }
 }

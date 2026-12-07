@@ -2,40 +2,31 @@ package pl.lotnisko.backend.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.dto.CreatePassengerRequest;
-import pl.lotnisko.backend.model.Passenger;
-import pl.lotnisko.backend.repository.PassengerRepository;
+import pl.lotnisko.backend.dto.PassengerResponse;
+import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.service.PassengerService;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/passengers")
 public class PassengerController {
+    private final PassengerService service;
 
-    private final PassengerRepository passengerRepository;
-    private final PassengerService passengerService;
-
-    public PassengerController(
-            PassengerRepository passengerRepository,
-            PassengerService passengerService
-    ) {
-        this.passengerRepository = passengerRepository;
-        this.passengerService = passengerService;
+    public PassengerController(PassengerService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Passenger> getAllPassengers() {
-        return passengerRepository.findAll();
+    public PageResponse<PassengerResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
-    public ResponseEntity<Void> addPassenger(
-            @Valid @RequestBody CreatePassengerRequest request
-    ) {
-        passengerService.createPassenger(request);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+    @ResponseStatus(HttpStatus.CREATED)
+    public PassengerResponse createPassenger(@Valid @RequestBody CreatePassengerRequest request) {
+        return service.createPassenger(request);
     }
 }

@@ -1,11 +1,7 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
-import pl.lotnisko.backend.exception.ConflictException;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.model.Ticket;
 
@@ -95,10 +91,6 @@ public class TicketRepository {
     }
 
     public Ticket save(Ticket ticket) {
-        if (ticket.getTicketId() != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Do not provide ticketId when creating a ticket");
-        }
-
         UUID id = UUID.randomUUID();
 
         String sql = """
@@ -109,33 +101,28 @@ public class TicketRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(sql);
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(sql);
 
-                statement.setString(1, id.toString());
-                statement.setInt(
-                        2, ticket.getPassenger().getPassengerId()
-                );
-                statement.setInt(
-                        3, ticket.getFlight().getFlightId()
-                );
-                statement.setString(4, ticket.getSeatNumber());
-                statement.setString(5, ticket.getTravelClass());
-                statement.setBigDecimal(6, ticket.getPrice());
-
-                FlightRepository.setInstant(
-                        statement, 7, ticket.getPurchaseDate()
-                );
-
-                statement.setString(8, ticket.getStatus());
-                return statement;
-            });
-        } catch (DuplicateKeyException exception) {
-            throw new ConflictException(
-                    "This seat or passenger is already assigned to the flight", exception
+            statement.setString(1, id.toString());
+            statement.setInt(
+                    2, ticket.getPassenger().getPassengerId()
             );
-        }
+            statement.setInt(
+                    3, ticket.getFlight().getFlightId()
+            );
+            statement.setString(4, ticket.getSeatNumber());
+            statement.setString(5, ticket.getTravelClass());
+            statement.setBigDecimal(6, ticket.getPrice());
+
+            FlightRepository.setInstant(
+                    statement, 7, ticket.getPurchaseDate()
+            );
+
+            statement.setString(8, ticket.getStatus());
+            return statement;
+        });
+
 
         ticket.setTicketId(id);
         return ticket;
@@ -177,5 +164,13 @@ public class TicketRepository {
         ticket.setStatus(resultSet.getString("ticket_status"));
 
         return ticket;
+    }
+    public List<Ticket> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY tk.ticket_id LIMIT ? OFFSET ?", (resultSet, rowNumber) -> mapTicket(resultSet), size, (long) page * size);
+    }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tickets", Long.class);
+        return count == null ? 0 : count;
     }
 }
