@@ -14,8 +14,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -96,6 +98,45 @@ public class FlightRepository {
 
         return foundIds.isEmpty() ? Optional.empty() : findById(id);
     }
+
+    public List<Flight> search(
+            String origin,
+            String destination,
+            LocalDate date,
+            int page,
+            int size
+    ) {
+        StringBuilder sql = new StringBuilder(SELECT).append(" WHERE 1 = 1");
+        List<Object> parameters = new ArrayList<>();
+
+        if (origin != null) {
+            sql.append(" AND o.iata_code = ?");
+            parameters.add(origin);
+        }
+
+        if (destination != null) {
+            sql.append(" AND d.iata_code = ?");
+            parameters.add(destination);
+        }
+
+        if (date != null) {
+            sql.append(" AND f.departure_time >= ? AND f.departure_time < ?");
+            parameters.add(date.atStartOfDay());
+            parameters.add(date.plusDays(1).atStartOfDay());
+        }
+
+        sql.append(" ORDER BY f.departure_time, f.flight_id LIMIT ? OFFSET ?");
+        parameters.add(size);
+        parameters.add((long) page * size);
+
+        return jdbcTemplate.query(
+                sql.toString(),
+                (resultSet, rowNumber) -> mapFlight(resultSet),
+                parameters.toArray()
+        );
+    }
+
+
 
     public Flight save(Flight flight) {
         if (flight.getFlightId() != null) {
