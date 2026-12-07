@@ -1,29 +1,15 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
-
 import java.time.Instant;
 
-@Entity
-@Table(name = "lounge_visits")
 public class LoungeVisit {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer visitId;
 
-    @ManyToOne
-    @JoinColumn(name = "access_id", nullable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
     private LoungeAccess access;
 
-    @ManyToOne
-    @JoinColumn(name = "lounge_id", nullable = false)
     private Lounge lounge;
 
-    @Column(nullable = false)
     private Instant entryTime;
 
     private Instant exitTime;

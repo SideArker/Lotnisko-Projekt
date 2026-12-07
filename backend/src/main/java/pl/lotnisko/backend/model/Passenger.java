@@ -1,34 +1,21 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 
-
-
-@Entity
-@Table(name = "passengers")
 public class Passenger {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer passengerId;
 
-    @Column(length = 100)
     private String firstName;
 
-    @Column(length = 100)
     private String lastName;
 
-    @Column(length = 20)
     private String phoneNumber;
 
     @Email
     private String email;
 
-    @ManyToOne
-    @JoinColumn(name = "citizenship_country_code")
     private Country citizenshipCountry;
-
 
     public Passenger() {
     }

@@ -1,27 +1,14 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "gates")
 public class Gate {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer gateId;
 
-
-
-    @ManyToOne
-    @JoinColumn(name = "terminal_id")
     private Terminal terminal;
 
     private String name;
 
-    @Column(length = 20)
     private String status;
-
 
     public Gate() {
     }

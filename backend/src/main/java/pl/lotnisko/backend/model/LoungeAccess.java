@@ -1,27 +1,17 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "lounge_access")
 public class LoungeAccess {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer accessId;
 
-    @ManyToOne
-    @JoinColumn(name = "passenger_id", nullable = false)
     private Passenger passenger;
 
-    @Column(nullable = false, length = 20)
     private String accessType = "loyalty";
 
-    @Column(nullable = false)
     private LocalDate validFrom;
 
-    @Column(nullable = false)
     private LocalDate validUntil;
 
     public LoungeAccess() {

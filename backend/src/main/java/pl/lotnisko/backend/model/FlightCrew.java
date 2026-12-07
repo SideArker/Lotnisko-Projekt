@@ -1,40 +1,21 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
 import java.time.Instant;
 
-@Entity
-@Table(
-        name = "flight_crew",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uq_crew_member_per_flight",
-                columnNames = {"flight_id", "employee_id"}
-        )
-)
 public class FlightCrew {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer flightCrewId;
 
-    @ManyToOne
-    @JoinColumn(name = "flight_id", nullable = false)
     private Flight flight;
 
-    @ManyToOne
-    @JoinColumn(name = "employee_id", nullable = false)
     private Employee employee;
 
-    @Column(nullable = false, length = 20)
     private String role;
 
-    @Column(nullable = false)
     private Instant dutyStart;
 
-    @Column(nullable = false)
     private Instant dutyEnd;
 
-    @Column(nullable = false, length = 20)
     private String status = "assigned";
 
     public FlightCrew() {

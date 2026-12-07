@@ -1,23 +1,13 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "loyalty_program")
 public class LoyaltyProgram {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer loyaltyId;
 
-    @OneToOne
-    @JoinColumn(name = "passenger_id", nullable = false, unique = true)
     private Passenger passenger;
 
-    @Column(nullable = false)
     private Integer points = 0;
 
-    @Column(nullable = false, unique = true)
     private String cardNumber;
 
     public LoyaltyProgram() {
