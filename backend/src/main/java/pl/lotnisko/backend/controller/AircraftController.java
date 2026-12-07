@@ -4,10 +4,9 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.dto.CreateAircraftRequest;
-import pl.lotnisko.backend.model.Aircraft;
+import pl.lotnisko.backend.dto.AircraftResponse;
+import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.service.AircraftService;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/aircraft")
@@ -19,13 +18,15 @@ public class AircraftController {
     }
 
     @GetMapping
-    public List<Aircraft> findAll() {
-        return service.findAll();
+    public PageResponse<AircraftResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Aircraft create(@Valid @RequestBody CreateAircraftRequest request) {
+    public AircraftResponse create(@Valid @RequestBody CreateAircraftRequest request) {
         return service.create(request);
     }
 }

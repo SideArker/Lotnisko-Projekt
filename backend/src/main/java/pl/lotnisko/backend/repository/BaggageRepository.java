@@ -6,7 +6,6 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 import pl.lotnisko.backend.model.*;
 
-import java.math.BigDecimal;
 import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;

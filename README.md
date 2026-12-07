@@ -47,3 +47,31 @@ Dla istniejącej bazy utworzonej przez Hibernate użyj osobnej bazy docelowej. P
    ```
 
 5. Porównaj liczby rekordów i sprawdź loty, bilety i bagaż na nowej bazie. Tabela `countries` zawiera również kraje dodane przez Flyway. Ustaw `DB_NAME=lotnisko_v2` na stałe po weryfikacji. Zachowaj kopię starej bazy do czasu potwierdzenia poprawności migracji.
+
+## Architektura backendu
+
+Backend używa Java 21, Spring Boot, JdbcTemplate, MariaDB i Flyway. Nie używamy JPA/Hibernate ani Lomboka.
+
+### Kontrakt API
+
+- Kontroler przyjmuje request DTO z `@Valid`, serwis obsługuje logikę biznesową i transakcje, repozytorium wykonuje SQL oraz mapuje dane.
+- POST tworzący zasób zwraca `201 Created` i utworzony obiekt. Relacje w requestach przekazujemy przez płaskie identyfikatory (np. `aircraftId`, `countryCode`, `ticketId`), nie przez zagnieżdżone modele. Nie podajemy identyfikatorów generowanych przez bazę lub backend.
+- Odpowiedzi zawierające dane pasażerów i pracowników używają ograniczonych DTO bez zbędnych danych kontaktowych. Nie zastępuje to autoryzacji.
+- Błędy mają wspólny format z `GlobalExceptionHandler`: 400 dla niepoprawnego żądania, 404 dla braku żądanego zasobu, 409 dla konfliktu.
+- Listy `/api/flights`, `/api/aircraft`, `/api/passengers`, `/api/tickets`, `/api/baggage`, `/api/employees`, `/api/employee-certificates`, `/api/flight-crew`, `/api/lounge-access`, `/api/lounge-visits`, `/api/loyalty-program` przyjmują `page` (od 0) i `size` (domyślnie 20, maksymalnie 100). Zwracają `page`, `size`, `content`, `totalElements`, `totalPages`. Pozostałe listy słownikowe pozostają zwykłymi tablicami.
+- Wyszukiwanie lotów: `GET /api/flights?from=RZE&to=WAW&date=2026-12-10&page=0&size=20`. Filtry są opcjonalne, kody IATA są normalizowane, data oznacza dzień w UTC. Wyniki są sortowane według planowanego odlotu, następnie identyfikatora lotu.
+- Dokumentacja endpointów jest dostępna po uruchomieniu backendu w Swagger UI: `http://localhost:8080/swagger-ui/index.html`.
+
+### Migracja V3 – terminale
+
+Nazwa, typ i status terminala są wymagane. Nie ma jeszcze uzgodnionego słownika typów i statusów. Przed aktualizacją istniejącej bazy uruchom poniższe zapytanie i popraw wykryte rekordy zgodnie z rzeczywistymi danymi. Migracja nie usuwa danych i nie nadaje arbitralnych wartości; niepoprawne rekordy spowodują jej niepowodzenie.
+
+```sql
+SELECT terminal_id, name, terminal_type, status
+FROM terminals
+WHERE name IS NULL OR CHAR_LENGTH(TRIM(name)) = 0 OR CHAR_LENGTH(name) > 255
+   OR terminal_type IS NULL OR CHAR_LENGTH(TRIM(terminal_type)) = 0 OR CHAR_LENGTH(terminal_type) > 20
+   OR status IS NULL OR CHAR_LENGTH(TRIM(status)) = 0 OR CHAR_LENGTH(status) > 20;
+```
+
+Ten sam warunek sprawdza skrypt preflight dla danych legacy. Nie edytuj istniejących migracji Flyway.

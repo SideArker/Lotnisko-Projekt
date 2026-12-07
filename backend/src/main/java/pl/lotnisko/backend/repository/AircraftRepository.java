@@ -72,9 +72,17 @@ public class AircraftRepository {
                 SELECT + " WHERE s.aircraft_id = ?", mapper, id.intValue()
         );
     }
-    public boolean referenceExists(Integer airlineId) {
+    public boolean airlineExists(Integer airlineId) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM airlines WHERE airline_id = ?", Integer.class, airlineId);
         return count != null && count > 0;
+    }
+    public List<Aircraft> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY s.aircraft_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
+    }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM aircraft", Long.class);
+        return count == null ? 0 : count;
     }
 }
