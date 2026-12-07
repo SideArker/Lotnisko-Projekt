@@ -1,35 +1,17 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
 import java.time.Instant;
 
-
-@Entity
-@Table(name = "flights")
 public class Flight {
 
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer flightId;
 
-
-    @ManyToOne
-    @JoinColumn(name = "aircraft_id")
     private Aircraft aircraft;
 
-
-    @Column(length = 10)
     private  String flightNumber;
 
-    @ManyToOne
-    @JoinColumn(name = "origin_airport_id")
     private Airport originAirport;
 
-    @ManyToOne
-    @JoinColumn(name = "destination_airport_id")
     private Airport destinationAirport;
 
     private Instant departureTime;
@@ -38,14 +20,10 @@ public class Flight {
     private Instant actualArrivalTime;
     private String status;
 
-    @ManyToOne
-    @JoinColumn(name = "gate_id")
     private Gate gate;
-
 
     public Flight() {
     }
-
 
     public Integer getFlightId() {
         return flightId;

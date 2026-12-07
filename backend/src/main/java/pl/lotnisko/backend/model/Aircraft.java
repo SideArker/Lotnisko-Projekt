@@ -1,24 +1,13 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "aircraft")
 public class Aircraft {
 
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer aircraftId;
 
-    @ManyToOne
-    @JoinColumn(name = "airline_id")
     private Airline airline;
 
     private String model;
 
-    @Column(unique = true)
     private String registration;
 
     private Integer seats;

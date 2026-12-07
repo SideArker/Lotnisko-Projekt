@@ -1,25 +1,15 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "airports")
 public class Airport {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer airportId;
 
-    @Column(length = 3, unique = true)
     private String iataCode;
 
-    @Column(length = 4, unique = true)
     private String icaoCode;
     private String name;
     private String city;
 
-    @ManyToOne
-    @JoinColumn(name = "country_code")
     private Country country;
 
     public Airport() {
@@ -72,6 +62,5 @@ public class Airport {
     public void setCity(String city) {
         this.city = city;
     }
-
 
 }
