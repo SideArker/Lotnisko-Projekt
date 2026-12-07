@@ -1,30 +1,32 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import pl.lotnisko.backend.model.LoyaltyProgram;
-import pl.lotnisko.backend.repository.LoyaltyProgramRepository;
-
-import java.util.List;
+import pl.lotnisko.backend.dto.CreateLoyaltyProgramRequest;
+import pl.lotnisko.backend.dto.LoyaltyProgramResponse;
+import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.service.LoyaltyProgramService;
 
 @RestController
 @RequestMapping("/api/loyalty-program")
 public class LoyaltyProgramController {
+    private final LoyaltyProgramService service;
 
-    private final LoyaltyProgramRepository loyaltyProgramRepository;
-
-    public LoyaltyProgramController(
-            LoyaltyProgramRepository loyaltyProgramRepository
-    ) {
-        this.loyaltyProgramRepository = loyaltyProgramRepository;
+    public LoyaltyProgramController(LoyaltyProgramService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<LoyaltyProgram> getAllCards() {
-        return loyaltyProgramRepository.findAll();
+    public PageResponse<LoyaltyProgramResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
-    public LoyaltyProgram addCard(@RequestBody LoyaltyProgram request) {
-        return loyaltyProgramRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoyaltyProgramResponse create(@Valid @RequestBody CreateLoyaltyProgramRequest request) {
+        return service.create(request);
     }
 }

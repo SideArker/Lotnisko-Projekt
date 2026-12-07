@@ -1,13 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.model.LoyaltyProgram;
 import pl.lotnisko.backend.model.Passenger;
@@ -61,42 +57,8 @@ public class LoyaltyProgramRepository {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    @Transactional
     public LoyaltyProgram save(LoyaltyProgram card) {
-        if (card.getLoyaltyId() != null) {
-            badRequest("Do not provide loyaltyId");
-        }
-
-        if (card.getPassenger() == null
-                || card.getPassenger().getPassengerId() == null) {
-            badRequest("Provide passenger.passengerId");
-        }
-
-        if (card.getCardNumber() == null
-                || card.getCardNumber().isBlank()
-                || card.getCardNumber().length() > 255) {
-            badRequest("Provide a card number of up to 255 characters");
-        }
-
-        if (card.getPoints() == null) {
-            card.setPoints(0);
-        }
-
-        if (card.getPoints() < 0) {
-            badRequest("Points must not be negative");
-        }
-
         Integer passengerId = card.getPassenger().getPassengerId();
-
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM passengers WHERE passenger_id = ?",
-                Integer.class,
-                passengerId
-        );
-
-        if (count == null || count == 0) {
-            badRequest("The specified passenger does not exist");
-        }
 
         String sql = """
                 INSERT INTO loyalty_program (passenger_id, points, card_number)
@@ -105,25 +67,18 @@ public class LoyaltyProgramRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS
-                );
-
-                statement.setInt(1, passengerId);
-                statement.setInt(2, card.getPoints());
-                statement.setString(3, card.getCardNumber());
-
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "The passenger already has a card or the card number is already in use",
-                    exception
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
             );
-        }
+
+            statement.setInt(1, passengerId);
+            statement.setInt(2, card.getPoints());
+            statement.setString(3, card.getCardNumber());
+
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
 
@@ -138,7 +93,18 @@ public class LoyaltyProgramRepository {
         );
     }
 
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    public List<LoyaltyProgram> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY lp.loyalty_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
     }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM loyalty_program", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public boolean passengerExists(Integer id) {
+        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM passengers WHERE passenger_id = ?", Integer.class, id);
+        return count != null && count > 0;
+    }
+
 }
