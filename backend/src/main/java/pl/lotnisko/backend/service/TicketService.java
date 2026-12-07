@@ -65,7 +65,7 @@ public class TicketService {
             );
         }
 
-        if (ticketRepository.existsByFlight_FlightIdAndSeatNumber(
+        if (ticketRepository.existsByFlightIdAndSeatNumber(
                 request.getFlightId(),
                 request.getSeatNumber()
         )) {

@@ -46,14 +46,11 @@ public class CountryRepository {
         String sql = """
                 INSERT INTO countries (country_code, name, phone_prefix)
                 VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE name = ?, phone_prefix = ?
                 """;
 
         jdbcTemplate.update(
                 sql,
                 country.getCountryCode(),
-                country.getName(),
-                country.getPhonePrefix(),
                 country.getName(),
                 country.getPhonePrefix()
         );

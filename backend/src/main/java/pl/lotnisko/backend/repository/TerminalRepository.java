@@ -45,6 +45,12 @@ public class TerminalRepository {
             );
         }
 
+        if (terminal.getName() == null || terminal.getName().isBlank() || terminal.getName().length() > 255
+                || terminal.getTerminalType() == null || terminal.getTerminalType().isBlank() || terminal.getTerminalType().length() > 20
+                || terminal.getStatus() == null || terminal.getStatus().isBlank() || terminal.getStatus().length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide terminal name, type and status");
+        }
+
         String sql = """
                 INSERT INTO terminals (name, terminal_type, status)
                 VALUES (?, ?, ?)

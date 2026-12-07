@@ -54,7 +54,7 @@ public class TicketRepository {
         ).stream().findFirst();
     }
 
-    public boolean existsByFlight_FlightIdAndSeatNumber(
+    public boolean existsByFlightIdAndSeatNumber(
             Integer flightId, String seatNumber
     ) {
         return exists(
