@@ -1,11 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Aircraft;
 
 import java.sql.Statement;
@@ -45,45 +43,7 @@ public class AircraftRepository {
     }
 
     public Aircraft save(Aircraft aircraft) {
-        if (aircraft.getAircraftId() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Do not provide aircraftId"
-            );
-        }
-
-        if (aircraft.getAirline() == null
-                || aircraft.getAirline().getAirlineId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide airline.airlineId"
-            );
-        }
-
         Integer airlineId = aircraft.getAirline().getAirlineId();
-
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM airlines WHERE airline_id = ?",
-                Integer.class, airlineId
-        );
-
-        if (count == null || count == 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The specified airline does not exist"
-            );
-        }
-
-        if (aircraft.getSeats() == null || aircraft.getSeats() <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The seat count must be positive"
-            );
-        }
-
-        if (aircraft.getModel() == null || aircraft.getModel().isBlank()
-                || aircraft.getRegistration() == null
-                || aircraft.getRegistration().isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide an aircraft model and registration"
-            );
-        }
 
         String sql = """
                 INSERT INTO aircraft (airline_id, model, registration, seats)
@@ -111,5 +71,10 @@ public class AircraftRepository {
         return jdbcTemplate.queryForObject(
                 SELECT + " WHERE s.aircraft_id = ?", mapper, id.intValue()
         );
+    }
+    public boolean referenceExists(Integer airlineId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM airlines WHERE airline_id = ?", Integer.class, airlineId);
+        return count != null && count > 0;
     }
 }

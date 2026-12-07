@@ -1,12 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Lounge;
 import pl.lotnisko.backend.model.Terminal;
 
@@ -52,48 +49,7 @@ public class LoungeRepository {
     }
 
     public Lounge save(Lounge lounge) {
-        if (lounge.getLoungeId() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Do not provide loungeId"
-            );
-        }
-
-        if (lounge.getTerminal() == null
-                || lounge.getTerminal().getTerminalId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide terminal.terminalId"
-            );
-        }
-
-        if (lounge.getName() == null
-                || lounge.getName().isBlank()
-                || lounge.getName().length() > 255) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Provide a lounge name of up to 255 characters"
-            );
-        }
-
-        if (lounge.getCapacity() != null && lounge.getCapacity() <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Capacity must be positive or null"
-            );
-        }
-
         Integer terminalId = lounge.getTerminal().getTerminalId();
-
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?",
-                Integer.class,
-                terminalId
-        );
-
-        if (count == null || count == 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The specified terminal does not exist"
-            );
-        }
 
         String sql = """
                 INSERT INTO lounges (terminal_id, name, capacity)
@@ -102,25 +58,18 @@ public class LoungeRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS
-                );
-
-                statement.setInt(1, terminalId);
-                statement.setString(2, lounge.getName());
-                statement.setObject(3, lounge.getCapacity(), Types.INTEGER);
-
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "A lounge with this name already exists in this terminal",
-                    exception
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
             );
-        }
+
+            statement.setInt(1, terminalId);
+            statement.setString(2, lounge.getName());
+            statement.setObject(3, lounge.getCapacity(), Types.INTEGER);
+
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
 
@@ -133,5 +82,10 @@ public class LoungeRepository {
                 mapper,
                 id.intValue()
         );
+    }
+    public boolean referenceExists(Integer terminalId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?", Integer.class, terminalId);
+        return count != null && count > 0;
     }
 }

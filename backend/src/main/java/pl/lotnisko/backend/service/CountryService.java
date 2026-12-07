@@ -1,6 +1,7 @@
 package pl.lotnisko.backend.service;
 
 import org.springframework.stereotype.Service;
+import pl.lotnisko.backend.dto.CreateCountryRequest;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.repository.CountryRepository;
 
@@ -18,7 +19,11 @@ public class CountryService {
         return repository.findAll();
     }
 
-    public Country save(Country request) {
-        return repository.save(request);
+    public Country create(CreateCountryRequest request) {
+        Country country = new Country();
+        country.setCountryCode(request.countryCode());
+        country.setName(request.name());
+        country.setPhonePrefix(request.phonePrefix());
+        return repository.save(country);
     }
 }

@@ -1,6 +1,7 @@
 package pl.lotnisko.backend.service;
 
 import org.springframework.stereotype.Service;
+import pl.lotnisko.backend.dto.CreateTerminalRequest;
 import pl.lotnisko.backend.model.Terminal;
 import pl.lotnisko.backend.repository.TerminalRepository;
 
@@ -18,7 +19,11 @@ public class TerminalService {
         return repository.findAll();
     }
 
-    public Terminal save(Terminal request) {
-        return repository.save(request);
+    public Terminal create(CreateTerminalRequest request) {
+        Terminal terminal = new Terminal();
+        terminal.setName(request.name());
+        terminal.setTerminalType(request.terminalType());
+        terminal.setStatus(request.status());
+        return repository.save(terminal);
     }
 }

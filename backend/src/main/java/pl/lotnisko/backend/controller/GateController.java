@@ -1,6 +1,9 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import pl.lotnisko.backend.dto.CreateGateRequest;
 import pl.lotnisko.backend.model.Gate;
 import pl.lotnisko.backend.service.GateService;
 
@@ -9,20 +12,20 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/gates")
 public class GateController {
+    private final GateService service;
 
-    private final GateService gateService;
-
-    public GateController(GateService gateService) {
-        this.gateService = gateService;
+    public GateController(GateService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Gate> getAllGates() {
-        return gateService.findAll();
+    public List<Gate> findAll() {
+        return service.findAll();
     }
 
     @PostMapping
-    public Gate addGate(@RequestBody Gate request) {
-        return gateService.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public Gate create(@Valid @RequestBody CreateGateRequest request) {
+        return service.create(request);
     }
 }
