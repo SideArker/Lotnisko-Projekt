@@ -175,6 +175,22 @@ public class FlightRepository {
         });
     }
 
+    /**
+     * Takes a shared lock on the aircraft row and returns its seat count.
+     * Ticket sales can run in parallel, but the seat count cannot change until the transaction ends.
+     */
+    public int lockAircraftSeats(Integer aircraftId) {
+        Integer seats = jdbcTemplate.queryForObject(
+                "SELECT seats FROM aircraft WHERE aircraft_id = ? LOCK IN SHARE MODE",
+                Integer.class,
+                aircraftId
+        );
+        if (seats == null) {
+            throw new IllegalStateException("The aircraft has no seat count: " + aircraftId);
+        }
+        return seats;
+    }
+
     /** Locks the gate row and returns its status, or empty when the gate does not exist. */
     public Optional<String> lockGateStatus(Integer gateId) {
         return jdbcTemplate.query(

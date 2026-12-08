@@ -143,6 +143,9 @@ public class FlightService {
                 badRequest("Actual arrival must not be before actual departure");
             }
         }
+        if ("boarding".equals(next)) {
+            requireOpenGate(flight);
+        }
         flightRepository.updateStatus(id, next, actualDeparture, actualArrival);
         return getFlightById(id);
     }
@@ -160,6 +163,9 @@ public class FlightService {
                     ? "The flight has no gate assigned"
                     : "The flight is already assigned to this gate");
         }
+        if (gateId == null && "boarding".equals(flight.getStatus())) {
+            throw new ConflictException("The gate cannot be removed while the flight is boarding");
+        }
         if (gateId != null) {
             String gateStatus = flightRepository.lockGateStatus(gateId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -170,6 +176,18 @@ public class FlightService {
         }
         flightRepository.updateGate(id, gateId);
         return getFlightById(id);
+    }
+
+    /** Boarding needs an assigned, open gate. Locks the gate row after the flight row, as updateGate does. */
+    private void requireOpenGate(Flight flight) {
+        if (flight.getGate() == null) {
+            throw new ConflictException("A gate must be assigned before boarding");
+        }
+        String gateStatus = flightRepository.lockGateStatus(flight.getGate().getGateId())
+                .orElseThrow(() -> new IllegalStateException("The gate assigned to the flight does not exist"));
+        if (!"open".equals(gateStatus)) {
+            throw new ConflictException("Boarding cannot start at a gate that is not open (status: " + gateStatus + ")");
+        }
     }
 
     private static void rejectFutureTime(Instant time, Instant now, String label) {

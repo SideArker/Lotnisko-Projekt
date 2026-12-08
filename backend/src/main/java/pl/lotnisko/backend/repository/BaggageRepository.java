@@ -124,9 +124,16 @@ public class BaggageRepository {
         return count == null ? 0 : count;
     }
 
-    public boolean ticketExists(String id) {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tickets WHERE ticket_id = ?", Integer.class, id);
-        return count != null && count > 0;
+    /**
+     * Locks the ticket row so it cannot be cancelled while baggage is being added.
+     * Returns empty when the ticket does not exist; a missing status is returned as an empty string.
+     */
+    public Optional<String> lockTicketStatus(String ticketId) {
+        return jdbcTemplate.query(
+                "SELECT COALESCE(status, '') AS status FROM tickets WHERE ticket_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getString("status"),
+                ticketId
+        ).stream().findFirst();
     }
 
     public Optional<Baggage> findById(Integer id) {

@@ -28,6 +28,8 @@ import java.util.UUID;
 public class TicketService {
     /** Flight statuses after which a ticket can no longer be cancelled. */
     private static final Set<String> NO_CANCEL_FLIGHT_STATUSES = Set.of("boarding", "departed", "arrived", "diverted");
+    /** Flight statuses in which tickets can still be sold. */
+    private static final Set<String> SALE_FLIGHT_STATUSES = Set.of("scheduled", "delayed");
 
     private final TicketRepository ticketRepository;
     private final FlightRepository flightRepository;
@@ -70,9 +72,9 @@ public class TicketService {
                 .findById(request.getPassengerId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified passenger does not exist"));
 
-        if ("cancelled".equals(flight.getStatus())) {
+        if (!SALE_FLIGHT_STATUSES.contains(flight.getStatus())) {
             throw new ConflictException(
-                    "Tickets cannot be sold for a cancelled flight"
+                    "Tickets cannot be sold for a flight with status " + flight.getStatus()
             );
         }
 
@@ -92,9 +94,11 @@ public class TicketService {
             );
         }
 
+        // Shared lock on the aircraft: AircraftService.update cannot lower the seat count until this sale commits.
+        int seats = flightRepository.lockAircraftSeats(flight.getAircraft().getAircraftId());
         if (ticketRepository.countActiveByFlight(
                 request.getFlightId()
-        ) >= flight.getAircraft().getSeats()) {
+        ) >= seats) {
             throw new ConflictException(
                     "No seats are available on this aircraft"
             );

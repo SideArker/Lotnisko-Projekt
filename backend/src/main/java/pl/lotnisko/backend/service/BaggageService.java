@@ -56,8 +56,10 @@ public class BaggageService {
         } catch (ArithmeticException exception) {
             badRequest("Weight must have no more than 2 decimal places");
         }
-        if (!repository.ticketExists(request.ticketId().toString())) {
-            badRequest("The specified ticket does not exist");
+        String ticketStatus = repository.lockTicketStatus(request.ticketId().toString())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified ticket does not exist"));
+        if ("cancelled".equals(ticketStatus)) {
+            throw new ConflictException("Baggage cannot be added to a cancelled ticket");
         }
         try {
             return BaggageResponse.from(repository.save(baggage));
