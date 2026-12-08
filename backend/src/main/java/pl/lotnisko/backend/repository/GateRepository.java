@@ -1,11 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Gate;
 import pl.lotnisko.backend.model.Terminal;
 
@@ -49,48 +47,7 @@ public class GateRepository {
     }
 
     public Gate save(Gate gate) {
-        if (gate.getGateId() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Do not provide gateId when creating a gate"
-            );
-        }
-
-        if (gate.getTerminal() == null
-                || gate.getTerminal().getTerminalId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide terminal.terminalId"
-            );
-        }
-
         Integer terminalId = gate.getTerminal().getTerminalId();
-
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?",
-                Integer.class,
-                terminalId
-        );
-
-        if (count == null || count == 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "The specified terminal does not exist"
-            );
-        }
-
-        if (gate.getName() == null || gate.getName().isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Provide a gate name"
-            );
-        }
-
-        if (gate.getStatus() == null) {
-            gate.setStatus("open");
-        }
-
-        if (!List.of("open", "closed", "maintenance").contains(gate.getStatus())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Invalid gate status"
-            );
-        }
 
         String sql = """
                 INSERT INTO gates (terminal_id, name, status)
@@ -120,5 +77,10 @@ public class GateRepository {
                 mapper,
                 id.intValue()
         );
+    }
+    public boolean referenceExists(Integer terminalId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?", Integer.class, terminalId);
+        return count != null && count > 0;
     }
 }

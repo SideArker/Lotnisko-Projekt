@@ -1,11 +1,8 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.*;
 
 import java.sql.PreparedStatement;
@@ -14,8 +11,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -97,90 +96,66 @@ public class FlightRepository {
         return foundIds.isEmpty() ? Optional.empty() : findById(id);
     }
 
+    private record SearchFilter(String clause, List<Object> parameters) {}
+
+    private SearchFilter searchFilter(String origin, String destination, LocalDate date) {
+        StringBuilder clause = new StringBuilder(" WHERE 1 = 1");
+        List<Object> parameters = new ArrayList<>();
+        if (origin != null) {
+            clause.append(" AND o.iata_code = ?");
+            parameters.add(origin);
+        }
+        if (destination != null) {
+            clause.append(" AND d.iata_code = ?");
+            parameters.add(destination);
+        }
+        if (date != null) {
+            clause.append(" AND f.departure_time >= ? AND f.departure_time < ?");
+            parameters.add(date.atStartOfDay());
+            parameters.add(date.plusDays(1).atStartOfDay());
+        }
+        return new SearchFilter(clause.toString(), parameters);
+    }
+
+    public List<Flight> search(String origin, String destination, LocalDate date, int page, int size) {
+        SearchFilter filter = searchFilter(origin, destination, date);
+        List<Object> parameters = new ArrayList<>(filter.parameters());
+        parameters.add(size);
+        parameters.add((long) page * size);
+        return jdbcTemplate.query(SELECT + filter.clause()
+                + " ORDER BY f.departure_time, f.flight_id LIMIT ? OFFSET ?",
+                (resultSet, rowNumber) -> mapFlight(resultSet), parameters.toArray());
+    }
+
+    public long countSearch(String origin, String destination, LocalDate date) {
+        SearchFilter filter = searchFilter(origin, destination, date);
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) " + FROM_CLAUSE
+                + filter.clause(), Long.class, filter.parameters().toArray());
+        return count == null ? 0 : count;
+    }
+
+    public boolean aircraftExists(Integer id) {
+        return exists("SELECT COUNT(*) FROM aircraft WHERE aircraft_id = ?", id);
+    }
+
+    public boolean airportExists(Integer id) {
+        return exists("SELECT COUNT(*) FROM airports WHERE airport_id = ?", id);
+    }
+
+    public boolean gateExists(Integer id) {
+        return exists("SELECT COUNT(*) FROM gates WHERE gate_id = ?", id);
+    }
+
+    private boolean exists(String sql, Integer id) {
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, id);
+        return count != null && count > 0;
+    }
+
     public Flight save(Flight flight) {
-        if (flight.getFlightId() != null) {
-            badRequest("Do not provide flightId when creating a flight");
-        }
-
-        if (flight.getAircraft() == null
-                || flight.getAircraft().getAircraftId() == null
-                || flight.getOriginAirport() == null
-                || flight.getOriginAirport().getAirportId() == null
-                || flight.getDestinationAirport() == null
-                || flight.getDestinationAirport().getAirportId() == null) {
-            badRequest("Provide the aircraft, origin airport and destination airport");
-        }
-
         Integer aircraft = flight.getAircraft().getAircraftId();
         Integer originAirportId = flight.getOriginAirport().getAirportId();
         Integer destinationAirportId = flight.getDestinationAirport().getAirportId();
-
-        if (originAirportId.equals(destinationAirportId)) {
-            badRequest("Origin and destination airports must be different");
-        }
-
-        if (flight.getFlightNumber() == null
-                || flight.getFlightNumber().isBlank()
-                || flight.getFlightNumber().length() > 10) {
-            badRequest("Provide a flight number of up to 10 characters");
-        }
-
-        if (flight.getDepartureTime() == null
-                || flight.getArrivalTime() == null
-                || !flight.getArrivalTime().isAfter(flight.getDepartureTime())) {
-            badRequest("Arrival must be after departure");
-        }
-
-        if (flight.getActualDepartureTime() != null
-                && flight.getActualArrivalTime() != null
-                && flight.getActualArrivalTime()
-                .isBefore(flight.getActualDepartureTime())) {
-            badRequest("Actual arrival must not be before actual departure");
-        }
-
-        if (flight.getStatus() == null) {
-            flight.setStatus("scheduled");
-        }
-
-        if (!List.of(
-                "scheduled", "boarding", "departed", "arrived",
-                "delayed", "cancelled", "diverted"
-        ).contains(flight.getStatus())) {
-            badRequest("Invalid flight status");
-        }
-
-        requireExists(
-                "SELECT COUNT(*) FROM aircraft WHERE aircraft_id = ?",
-                aircraft,
-                "aircraft"
-        );
-
-        requireExists(
-                "SELECT COUNT(*) FROM airports WHERE airport_id = ?",
-                originAirportId,
-                "origin airport"
-        );
-
-        requireExists(
-                "SELECT COUNT(*) FROM airports WHERE airport_id = ?",
-                destinationAirportId,
-                "destination airport"
-        );
-
-        Integer gate = flight.getGate() == null
-                ? null : flight.getGate().getGateId();
-
-        if (flight.getGate() != null && gate == null) {
-            badRequest("Provide gateId or gate: null");
-        }
-
-        if (gate != null) {
-            requireExists(
-                    "SELECT COUNT(*) FROM gates WHERE gate_id = ?",
-                    gate,
-                    "gate"
-            );
-        }
+        Integer gate = flight.getGate() == null ? null : flight.getGate().getGateId();
 
         String sql = """
                 INSERT INTO flights (
@@ -193,38 +168,31 @@ public class FlightRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                PreparedStatement statement = connection.prepareStatement(
-                        sql,
-                        Statement.RETURN_GENERATED_KEYS
-                );
-
-                statement.setInt(1, aircraft);
-                statement.setString(2, flight.getFlightNumber());
-                statement.setInt(3, originAirportId);
-                statement.setInt(4, destinationAirportId);
-                setInstant(statement, 5, flight.getDepartureTime());
-                setInstant(statement, 6, flight.getArrivalTime());
-                setInstant(statement, 7, flight.getActualDepartureTime());
-                setInstant(statement, 8, flight.getActualArrivalTime());
-                statement.setString(9, flight.getStatus());
-
-                if (gate == null) {
-                    statement.setNull(10, Types.INTEGER);
-                } else {
-                    statement.setInt(10, gate);
-                }
-
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "A flight with this number and departure time already exists",
-                    exception
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    sql,
+                    Statement.RETURN_GENERATED_KEYS
             );
-        }
+
+            statement.setInt(1, aircraft);
+            statement.setString(2, flight.getFlightNumber());
+            statement.setInt(3, originAirportId);
+            statement.setInt(4, destinationAirportId);
+            setInstant(statement, 5, flight.getDepartureTime());
+            setInstant(statement, 6, flight.getArrivalTime());
+            setInstant(statement, 7, flight.getActualDepartureTime());
+            setInstant(statement, 8, flight.getActualArrivalTime());
+            statement.setString(9, flight.getStatus());
+
+            if (gate == null) {
+                statement.setNull(10, Types.INTEGER);
+            } else {
+                statement.setInt(10, gate);
+            }
+
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
 
@@ -338,21 +306,4 @@ public class FlightRepository {
         }
     }
 
-    private void requireExists(
-            String sql, Integer id, String message
-    ) {
-        Integer count = jdbcTemplate.queryForObject(
-                sql, Integer.class, id
-        );
-
-        if (count == null || count == 0) {
-            badRequest("The specified object does not exist: " + message);
-        }
-    }
-
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, message
-        );
-    }
 }

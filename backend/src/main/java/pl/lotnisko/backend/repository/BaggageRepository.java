@@ -1,17 +1,11 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.*;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;
@@ -81,68 +75,8 @@ public class BaggageRepository {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    @Transactional
     public Baggage save(Baggage baggage) {
-        if (baggage.getBaggageId() != null) {
-            badRequest("Do not provide baggageId");
-        }
-
-        if (baggage.getTicket() == null
-                || baggage.getTicket().getTicketId() == null) {
-            badRequest("Provide ticket.ticketId");
-        }
-
-        if (baggage.getTagNumber() == null
-                || baggage.getTagNumber().isBlank()
-                || baggage.getTagNumber().length() > 255) {
-            badRequest("Provide a baggage tag number of up to 255 characters");
-        }
-
-        if (baggage.getWeightKg() == null
-                || baggage.getWeightKg().signum() <= 0
-                || baggage.getWeightKg().compareTo(
-                new BigDecimal("999.99")) > 0) {
-            badRequest("Weight must be positive and must not exceed 999.99 kg");
-        }
-
-        try {
-            baggage.setWeightKg(
-                    baggage.getWeightKg().setScale(2, RoundingMode.UNNECESSARY)
-            );
-        } catch (ArithmeticException exception) {
-            badRequest("Weight must have no more than 2 decimal places");
-        }
-
-        if (baggage.getBaggageType() == null) {
-            baggage.setBaggageType("checked");
-        }
-
-        if (!List.of("checked", "cabin", "special")
-                .contains(baggage.getBaggageType())) {
-            badRequest("Invalid baggage type");
-        }
-
-        if (baggage.getStatus() == null) {
-            baggage.setStatus("registered");
-        }
-
-        if (!List.of(
-                "registered", "loaded", "in_transit", "arrived", "lost"
-        ).contains(baggage.getStatus())) {
-            badRequest("Invalid baggage status");
-        }
-
         String ticketId = baggage.getTicket().getTicketId().toString();
-
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tickets WHERE ticket_id = ?",
-                Integer.class,
-                ticketId
-        );
-
-        if (count == null || count == 0) {
-            badRequest("The specified ticket does not exist");
-        }
 
         String sql = """
                 INSERT INTO baggage
@@ -152,27 +86,20 @@ public class BaggageRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS
-                );
-
-                statement.setString(1, ticketId);
-                statement.setString(2, baggage.getTagNumber());
-                statement.setBigDecimal(3, baggage.getWeightKg());
-                statement.setString(4, baggage.getBaggageType());
-                statement.setString(5, baggage.getStatus());
-
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This baggage tag number is already in use",
-                    exception
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
             );
-        }
+
+            statement.setString(1, ticketId);
+            statement.setString(2, baggage.getTagNumber());
+            statement.setBigDecimal(3, baggage.getWeightKg());
+            statement.setString(4, baggage.getBaggageType());
+            statement.setString(5, baggage.getStatus());
+
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
 
@@ -187,7 +114,18 @@ public class BaggageRepository {
         );
     }
 
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    public List<Baggage> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY b.baggage_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
     }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM baggage", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public boolean ticketExists(String id) {
+        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tickets WHERE ticket_id = ?", Integer.class, id);
+        return count != null && count > 0;
+    }
+
 }

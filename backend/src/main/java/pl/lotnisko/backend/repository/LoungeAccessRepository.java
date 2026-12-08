@@ -1,13 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.model.LoungeAccess;
 import pl.lotnisko.backend.model.Passenger;
@@ -63,66 +59,8 @@ public class LoungeAccessRepository {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public LoungeAccess save(LoungeAccess access) {
-        if (access.getAccessId() != null) {
-            badRequest("Do not provide accessId");
-        }
-
-        if (access.getPassenger() == null
-                || access.getPassenger().getPassengerId() == null) {
-            badRequest("Provide passenger.passengerId");
-        }
-
-        if (access.getValidFrom() == null
-                || access.getValidUntil() == null
-                || access.getValidUntil().isBefore(access.getValidFrom())) {
-            badRequest("Provide a valid access period");
-        }
-
-        if (access.getAccessType() == null) {
-            access.setAccessType("loyalty");
-        }
-
-        if (!List.of("loyalty", "business_class", "paid", "other")
-                .contains(access.getAccessType())) {
-            badRequest("Invalid access type");
-        }
-
         Integer passengerId = access.getPassenger().getPassengerId();
-
-        List<Integer> passengerIds = jdbcTemplate.query(
-                """
-                SELECT passenger_id FROM passengers
-                WHERE passenger_id = ? FOR UPDATE
-                """,
-                (resultSet, rowNumber) -> resultSet.getInt("passenger_id"),
-                passengerId
-        );
-
-        if (passengerIds.isEmpty()) {
-            badRequest("The specified passenger does not exist");
-        }
-
-        Integer overlapCount = jdbcTemplate.queryForObject(
-                """
-                SELECT COUNT(*) FROM lounge_access
-                WHERE passenger_id = ?
-                  AND valid_from <= ?
-                  AND valid_until >= ?
-                """,
-                Integer.class,
-                passengerId,
-                access.getValidUntil(),
-                access.getValidFrom()
-        );
-
-        if (overlapCount != null && overlapCount > 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "The access period overlaps another entitlement for this passenger"
-            );
-        }
 
         String sql = """
                 INSERT INTO lounge_access
@@ -158,7 +96,26 @@ public class LoungeAccessRepository {
         );
     }
 
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    public List<LoungeAccess> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY la.access_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
+    }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM lounge_access", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public boolean lockPassenger(Integer passengerId) {
+        return !jdbcTemplate.query(
+                "SELECT passenger_id FROM passengers WHERE passenger_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("passenger_id"), passengerId).isEmpty();
+    }
+
+    public boolean hasOverlap(Integer passengerId, LocalDate validFrom, LocalDate validUntil) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM lounge_access
+                WHERE passenger_id = ? AND valid_from <= ? AND valid_until >= ?
+                """, Integer.class, passengerId, validUntil, validFrom);
+        return count != null && count > 0;
     }
 }

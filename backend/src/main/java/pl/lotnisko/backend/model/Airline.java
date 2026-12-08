@@ -1,30 +1,17 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "airlines")
 public class Airline {
 
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer airlineId;
 
-    @Column(length = 2, unique = true)
     private String iataCode;
 
-    @Column(length = 3, unique = true)
     private String icaoCode;
 
     private String name;
 
-    @Column(length = 20)
     private String emergencyPhoneNumber;
 
-    @ManyToOne
-    @JoinColumn(name = "country_code")
     private Country country;
 
     public Airline() {

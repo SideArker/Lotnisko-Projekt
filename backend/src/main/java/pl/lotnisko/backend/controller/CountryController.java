@@ -1,28 +1,31 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import pl.lotnisko.backend.dto.CreateCountryRequest;
 import pl.lotnisko.backend.model.Country;
-import pl.lotnisko.backend.repository.CountryRepository;
+import pl.lotnisko.backend.service.CountryService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/countries")
 public class CountryController {
+    private final CountryService service;
 
-    private final CountryRepository countryRepository;
-
-    public CountryController(CountryRepository countryRepository) {
-        this.countryRepository = countryRepository;
+    public CountryController(CountryService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Country> getAllCountries() {
-        return countryRepository.findAll();
+    public List<Country> findAll() {
+        return service.findAll();
     }
 
     @PostMapping
-    public Country addCountry(@RequestBody Country request) {
-        return countryRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public Country create(@Valid @RequestBody CreateCountryRequest request) {
+        return service.create(request);
     }
 }

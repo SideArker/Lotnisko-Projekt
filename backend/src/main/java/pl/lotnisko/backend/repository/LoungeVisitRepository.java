@@ -1,20 +1,16 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.*;
 
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class LoungeVisitRepository {
@@ -97,121 +93,13 @@ public class LoungeVisitRepository {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    private LoungeVisit findById(Integer id) {
-        return jdbcTemplate.query(
-                SELECT + " WHERE v.visit_id = ?",
-                mapper,
-                id
-        ).stream().findFirst().orElseThrow(
-                () -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Visit not found"
-                )
-        );
+    public Optional<LoungeVisit> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE v.visit_id = ?", mapper, id).stream().findFirst();
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public LoungeVisit save(LoungeVisit visit) {
-        if (visit.getVisitId() != null) {
-            badRequest("Do not provide visitId");
-        }
-
-        if (visit.getAccess() == null
-                || visit.getAccess().getAccessId() == null
-                || visit.getLounge() == null
-                || visit.getLounge().getLoungeId() == null) {
-            badRequest("Provide access.accessId and lounge.loungeId");
-        }
-
-        if (visit.getEntryTime() == null) {
-            badRequest("Provide entryTime");
-        }
-
-        if (visit.getExitTime() != null
-                && visit.getExitTime().isBefore(visit.getEntryTime())) {
-            badRequest("Exit must not be before entry");
-        }
-
         Integer accessId = visit.getAccess().getAccessId();
         Integer loungeId = visit.getLounge().getLoungeId();
-
-        List<Integer> accessIds = jdbcTemplate.query(
-                """
-                SELECT access_id FROM lounge_access
-                WHERE access_id = ? FOR UPDATE
-                """,
-                (resultSet, rowNumber) -> resultSet.getInt("access_id"),
-                accessId
-        );
-
-        if (accessIds.isEmpty()) {
-            badRequest("The specified access entitlement does not exist");
-        }
-
-        if (visit.getExitTime() == null) {
-            Long openVisitCount = jdbcTemplate.queryForObject(
-                    """
-                    SELECT COUNT(*) FROM lounge_visits
-                    WHERE access_id = ? AND exit_time IS NULL
-                    """,
-                    Long.class,
-                    accessId
-            );
-
-            if (openVisitCount != null && openVisitCount > 0) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "This access entitlement already has an open visit"
-                );
-            }
-        }
-
-        lockLounge(loungeId);
-
-        LocalDate[] validityPeriod = jdbcTemplate.queryForObject(
-                """
-                SELECT valid_from, valid_until
-                FROM lounge_access WHERE access_id = ?
-                """,
-                (resultSet, rowNumber) -> new LocalDate[]{
-                        resultSet.getObject("valid_from", LocalDate.class),
-                        resultSet.getObject("valid_until", LocalDate.class)
-                },
-                accessId
-        );
-
-        LocalDate entryDate = visit.getEntryTime()
-                .atOffset(ZoneOffset.UTC).toLocalDate();
-
-        if (validityPeriod == null
-                || entryDate.isBefore(validityPeriod[0])
-                || entryDate.isAfter(validityPeriod[1])) {
-            badRequest("The access entitlement is not valid on the entry date");
-        }
-
-        if (visit.getExitTime() == null) {
-            Integer limit = jdbcTemplate.queryForObject(
-                    "SELECT capacity FROM lounges WHERE lounge_id = ?",
-                    Integer.class,
-                    loungeId
-            );
-
-            Long occupied = jdbcTemplate.queryForObject(
-                    """
-                    SELECT COUNT(*) FROM lounge_visits
-                    WHERE lounge_id = ? AND exit_time IS NULL
-                    """,
-                    Long.class,
-                    loungeId
-            );
-
-            if (limit != null && occupied != null && occupied >= limit) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "The lounge is full"
-                );
-            }
-        }
 
         String sql = """
                 INSERT INTO lounge_visits
@@ -247,87 +135,70 @@ public class LoungeVisitRepository {
             );
         }
 
-        return findById(id.intValue());
+        return findById(id.intValue()).orElseThrow(() -> new IllegalStateException("The saved visit could not be retrieved"));
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<LoungeVisit> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY v.visit_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
+    }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM lounge_visits", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public boolean lockAccess(Integer accessId) {
+        return !jdbcTemplate.query("SELECT access_id FROM lounge_access WHERE access_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("access_id"), accessId).isEmpty();
+    }
+
+    public boolean lockLounge(Integer loungeId) {
+        return !jdbcTemplate.query("SELECT lounge_id FROM lounges WHERE lounge_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"), loungeId).isEmpty();
+    }
+
+    public boolean lockVisit(Integer visitId) {
+        return !jdbcTemplate.query("SELECT visit_id FROM lounge_visits WHERE visit_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("visit_id"), visitId).isEmpty();
+    }
+
+    public Optional<Integer> findLoungeId(Integer visitId) {
+        return jdbcTemplate.query("SELECT lounge_id FROM lounge_visits WHERE visit_id = ?",
+                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"), visitId).stream().findFirst();
+    }
+
+    public record ValidityPeriod(LocalDate from, LocalDate until) {}
+
+    public Optional<ValidityPeriod> findValidityPeriod(Integer accessId) {
+        return jdbcTemplate.query("SELECT valid_from, valid_until FROM lounge_access WHERE access_id = ?",
+                (resultSet, rowNumber) -> new ValidityPeriod(
+                        resultSet.getObject("valid_from", LocalDate.class),
+                        resultSet.getObject("valid_until", LocalDate.class)), accessId).stream().findFirst();
+    }
+
+    public long countOpenVisitsByAccess(Integer accessId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM lounge_visits WHERE access_id = ? AND exit_time IS NULL", Long.class, accessId);
+        return count == null ? 0 : count;
+    }
+
+    public long countOpenVisitsByLounge(Integer loungeId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM lounge_visits WHERE lounge_id = ? AND exit_time IS NULL", Long.class, loungeId);
+        return count == null ? 0 : count;
+    }
+
+    public Integer findCapacity(Integer loungeId) {
+        return jdbcTemplate.queryForObject("SELECT capacity FROM lounges WHERE lounge_id = ?", Integer.class, loungeId);
+    }
+
     public LoungeVisit closeVisit(Integer visitId, Instant exitTime) {
-        if (exitTime == null) {
-            badRequest("Provide exitTime");
-        }
-
-        List<Integer> loungeIds = jdbcTemplate.query(
-                "SELECT lounge_id FROM lounge_visits WHERE visit_id = ?",
-                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"),
-                visitId
-        );
-
-        if (loungeIds.isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Visit not found"
-            );
-        }
-
-        lockLounge(loungeIds.getFirst());
-
-        List<Integer> visitIds = jdbcTemplate.query(
-                """
-                SELECT visit_id FROM lounge_visits
-                WHERE visit_id = ? FOR UPDATE
-                """,
-                (resultSet, rowNumber) -> resultSet.getInt("visit_id"),
-                visitId
-        );
-
-        if (visitIds.isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Visit not found"
-            );
-        }
-
-        LoungeVisit visit = findById(visitId);
-
-        if (visit.getExitTime() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "The visit is already closed"
-            );
-        }
-
-        if (exitTime.isBefore(visit.getEntryTime())) {
-            badRequest("Exit must not be before entry");
-        }
-
         jdbcTemplate.update(connection -> {
-            var statement = connection.prepareStatement(
-                    "UPDATE lounge_visits SET exit_time = ? WHERE visit_id = ?"
-            );
-
+            var statement = connection.prepareStatement("UPDATE lounge_visits SET exit_time = ? WHERE visit_id = ?");
             FlightRepository.setInstant(statement, 1, exitTime);
             statement.setInt(2, visitId);
             return statement;
         });
-
-        return findById(visitId);
-    }
-
-    private void lockLounge(Integer id) {
-        List<Integer> loungeIds = jdbcTemplate.query(
-                "SELECT lounge_id FROM lounges WHERE lounge_id = ? FOR UPDATE",
-                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"),
-                id
-        );
-
-        if (loungeIds.isEmpty()) {
-            badRequest("The specified lounge does not exist");
-        }
-    }
-
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, message
-        );
+        return findById(visitId).orElseThrow(() -> new IllegalStateException("The updated visit could not be retrieved"));
     }
 }

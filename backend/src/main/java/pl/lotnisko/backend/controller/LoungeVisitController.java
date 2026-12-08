@@ -1,39 +1,40 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import pl.lotnisko.backend.model.LoungeVisit;
-import pl.lotnisko.backend.repository.LoungeVisitRepository;
+import pl.lotnisko.backend.dto.CreateLoungeVisitRequest;
+import pl.lotnisko.backend.dto.LoungeVisitResponse;
+import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.service.LoungeVisitService;
 
 import java.time.Instant;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/lounge-visits")
 public class LoungeVisitController {
+    private final LoungeVisitService service;
 
-    private final LoungeVisitRepository loungeVisitRepository;
-
-    public LoungeVisitController(
-            LoungeVisitRepository loungeVisitRepository
-    ) {
-        this.loungeVisitRepository = loungeVisitRepository;
+    public LoungeVisitController(LoungeVisitService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<LoungeVisit> getAllVisits() {
-        return loungeVisitRepository.findAll();
+    public PageResponse<LoungeVisitResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
-    public LoungeVisit addVisit(@RequestBody LoungeVisit request) {
-        return loungeVisitRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoungeVisitResponse create(@Valid @RequestBody CreateLoungeVisitRequest request) {
+        return service.create(request);
     }
 
     @PatchMapping("/{visitId}/exit")
-    public LoungeVisit closeVisit(
-            @PathVariable("visitId") Integer visitId,
-            @RequestParam("exitTime") Instant exitTime
-    ) {
-        return loungeVisitRepository.closeVisit(visitId, exitTime);
+    public LoungeVisitResponse closeVisit(@PathVariable("visitId") Integer visitId,
+                                          @RequestParam("exitTime") Instant exitTime) {
+        return service.closeVisit(visitId, exitTime);
     }
 }

@@ -2,14 +2,17 @@ package pl.lotnisko.backend.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public class CreateTicketRequest {
 
     @NotNull
+    @Positive
     private Integer flightId;
 
     @NotNull
+    @Positive
     private Integer passengerId;
 
     @NotBlank

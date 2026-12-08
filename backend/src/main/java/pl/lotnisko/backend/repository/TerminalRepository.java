@@ -1,11 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Terminal;
 
 import java.sql.PreparedStatement;
@@ -38,13 +36,6 @@ public class TerminalRepository {
     }
 
     public Terminal save(Terminal terminal) {
-        if (terminal.getTerminalId() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Do not provide terminalId when creating a terminal"
-            );
-        }
-
         String sql = """
                 INSERT INTO terminals (name, terminal_type, status)
                 VALUES (?, ?, ?)

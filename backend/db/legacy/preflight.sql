@@ -53,3 +53,10 @@ FROM tickets t LEFT JOIN flights f ON f.flight_id = t.flight_id WHERE f.flight_i
 UNION ALL
 SELECT 'tickets.passenger_id', t.passenger_id
 FROM tickets t LEFT JOIN passengers p ON p.passenger_id = t.passenger_id WHERE p.passenger_id IS NULL;
+
+-- Terminals must satisfy V3 constraints before the legacy import.
+SELECT terminal_id, name, terminal_type, status
+FROM terminals
+WHERE name IS NULL OR CHAR_LENGTH(TRIM(name)) = 0 OR CHAR_LENGTH(name) > 255
+   OR terminal_type IS NULL OR CHAR_LENGTH(TRIM(terminal_type)) = 0 OR CHAR_LENGTH(terminal_type) > 20
+   OR status IS NULL OR CHAR_LENGTH(TRIM(status)) = 0 OR CHAR_LENGTH(status) > 20;

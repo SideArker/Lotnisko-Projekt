@@ -1,42 +1,28 @@
 package pl.lotnisko.backend.model;
 
-import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "employees")
 public class Employee {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer employeeId;
 
-    @ManyToOne
-    @JoinColumn(name = "airline_id")
     private Airline airline;
 
-    @Column(nullable = false, length = 100)
     private String firstName;
 
-    @Column(nullable = false, length = 100)
     private String lastName;
 
-    @Column(nullable = false, length = 100)
     private String position;
 
-    @Column(nullable = false, length = 20)
     private String phoneNumber;
 
     @Email
-    @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
     private LocalDate dateOfBirth;
 
-    @Column(nullable = false)
     private LocalDate dateOfEmployment;
 
     public Employee() {

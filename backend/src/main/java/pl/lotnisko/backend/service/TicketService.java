@@ -1,11 +1,14 @@
 package pl.lotnisko.backend.service;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.CreateTicketRequest;
+import pl.lotnisko.backend.dto.TicketResponse;
+import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.exception.ConflictException;
 import pl.lotnisko.backend.model.Flight;
 import pl.lotnisko.backend.model.Passenger;
@@ -35,8 +38,11 @@ public class TicketService {
         this.passengerRepository = passengerRepository;
     }
 
-    public List<Ticket> findAll() {
-        return ticketRepository.findAll();
+    @Transactional(readOnly = true)
+    public PageResponse<TicketResponse> findAll(int page, int size) {
+        PageLimits.validate(page, size);
+        var content = ticketRepository.findPage(page, size).stream().map(TicketResponse::from).toList();
+        return PageResponse.of(page, size, content, ticketRepository.countAll());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -65,7 +71,7 @@ public class TicketService {
             );
         }
 
-        if (ticketRepository.existsByFlight_FlightIdAndSeatNumber(
+        if (ticketRepository.existsByFlightIdAndSeatNumber(
                 request.getFlightId(),
                 request.getSeatNumber()
         )) {
@@ -98,6 +104,10 @@ public class TicketService {
         ticket.setTravelClass(request.getTravelClass());
         ticket.setStatus("booked");
 
-        return ticketRepository.save(ticket);
+        try {
+            return ticketRepository.save(ticket);
+        } catch (DuplicateKeyException exception) {
+            throw new ConflictException("This seat or passenger is already assigned to the flight", exception);
+        }
     }
 }

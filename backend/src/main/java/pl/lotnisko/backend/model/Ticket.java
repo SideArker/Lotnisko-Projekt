@@ -1,29 +1,15 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "tickets")
 public class Ticket {
 
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID ticketId;
 
-
-    @ManyToOne
-    @JoinColumn(name = "passenger_id")
     private Passenger passenger;
 
-
-    @ManyToOne
-    @JoinColumn(name = "flight_id")
     private Flight flight;
 
     private String seatNumber;
@@ -31,7 +17,6 @@ public class Ticket {
     private BigDecimal price;
     private Instant purchaseDate;
     private String status;
-
 
     public Ticket() {
     }

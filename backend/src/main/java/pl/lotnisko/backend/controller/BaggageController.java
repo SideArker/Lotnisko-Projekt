@@ -1,28 +1,32 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import pl.lotnisko.backend.model.Baggage;
-import pl.lotnisko.backend.repository.BaggageRepository;
-
-import java.util.List;
+import pl.lotnisko.backend.dto.CreateBaggageRequest;
+import pl.lotnisko.backend.dto.BaggageResponse;
+import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.service.BaggageService;
 
 @RestController
 @RequestMapping("/api/baggage")
 public class BaggageController {
+    private final BaggageService service;
 
-    private final BaggageRepository baggageRepository;
-
-    public BaggageController(BaggageRepository baggageRepository) {
-        this.baggageRepository = baggageRepository;
+    public BaggageController(BaggageService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Baggage> getAllBaggage() {
-        return baggageRepository.findAll();
+    public PageResponse<BaggageResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
-    public Baggage addBaggage(@RequestBody Baggage request) {
-        return baggageRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public BaggageResponse create(@Valid @RequestBody CreateBaggageRequest request) {
+        return service.create(request);
     }
 }

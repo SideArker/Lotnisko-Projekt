@@ -1,18 +1,10 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "certificates")
 public class Certificate {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer certificateId;
 
     private String name;
-
 
     public Certificate() {
     }

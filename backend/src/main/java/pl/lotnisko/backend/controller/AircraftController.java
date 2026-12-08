@@ -1,35 +1,32 @@
 package pl.lotnisko.backend.controller;
 
-
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import pl.lotnisko.backend.model.Aircraft;
-import pl.lotnisko.backend.repository.AircraftRepository;
-
-import java.util.List;
-
+import pl.lotnisko.backend.dto.CreateAircraftRequest;
+import pl.lotnisko.backend.dto.AircraftResponse;
+import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.service.AircraftService;
 
 @RestController
 @RequestMapping("/api/aircraft")
 public class AircraftController {
+    private final AircraftService service;
 
-    final private AircraftRepository aircraftRepository;
-
-    public AircraftController(AircraftRepository aircraftRepository) {
-        this.aircraftRepository = aircraftRepository;
+    public AircraftController(AircraftService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Aircraft> getAllAircraft(){
-        return aircraftRepository.findAll();
+    public PageResponse<AircraftResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
-
 
     @PostMapping
-    public Aircraft addAircraft(@RequestBody Aircraft request){
-        return aircraftRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public AircraftResponse create(@Valid @RequestBody CreateAircraftRequest request) {
+        return service.create(request);
     }
-
-
-
-
 }

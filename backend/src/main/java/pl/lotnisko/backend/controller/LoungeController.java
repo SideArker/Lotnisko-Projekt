@@ -1,28 +1,31 @@
 package pl.lotnisko.backend.controller;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import pl.lotnisko.backend.dto.CreateLoungeRequest;
 import pl.lotnisko.backend.model.Lounge;
-import pl.lotnisko.backend.repository.LoungeRepository;
+import pl.lotnisko.backend.service.LoungeService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/lounges")
 public class LoungeController {
+    private final LoungeService service;
 
-    private final LoungeRepository loungeRepository;
-
-    public LoungeController(LoungeRepository loungeRepository) {
-        this.loungeRepository = loungeRepository;
+    public LoungeController(LoungeService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Lounge> getAllLounges() {
-        return loungeRepository.findAll();
+    public List<Lounge> findAll() {
+        return service.findAll();
     }
 
     @PostMapping
-    public Lounge addLounge(@RequestBody Lounge request) {
-        return loungeRepository.save(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public Lounge create(@Valid @RequestBody CreateLoungeRequest request) {
+        return service.create(request);
     }
 }

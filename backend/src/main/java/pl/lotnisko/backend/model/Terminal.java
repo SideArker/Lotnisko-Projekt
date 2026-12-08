@@ -1,22 +1,13 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.*;
-
-@Entity
-@Table(name = "terminals")
 public class Terminal {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer terminalId;
 
     private String name;
 
-    @Column(length = 20)
     private String terminalType;
 
-    @Column(length = 20)
     private String status;
 
     public Terminal() {

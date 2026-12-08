@@ -1,24 +1,11 @@
 package pl.lotnisko.backend.model;
 
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-
-@Entity
-@Table(name = "countries")
 public class Country {
 
-    @Id
-    @Column(length = 2)
     private String countryCode;
 
-
-    @Column(nullable = false)
     private String name;
 
-    @Column(length = 8)
     private String phonePrefix;
 
     public Country() {

@@ -1,13 +1,9 @@
 package pl.lotnisko.backend.repository;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.model.Certificate;
 import pl.lotnisko.backend.model.EmployeeCertificate;
 
@@ -60,50 +56,9 @@ public class EmployeeCertificateRepository {
         return jdbcTemplate.query(SELECT, mapper);
     }
 
-    @Transactional
     public EmployeeCertificate save(EmployeeCertificate assignment) {
-        if (assignment.getEmployeeCertificateId() != null) {
-            badRequest("Do not provide employeeCertificateId");
-        }
-
-        if (assignment.getEmployee() == null
-                || assignment.getEmployee().getEmployeeId() == null
-                || assignment.getCertificate() == null
-                || assignment.getCertificate().getCertificateId() == null) {
-            badRequest("Provide employee.employeeId and certificate.certificateId");
-        }
-
-        if (assignment.getIssueDate() == null) {
-            badRequest("Provide issueDate");
-        }
-
-        if (assignment.getExpiryDate() != null
-                && assignment.getExpiryDate().isBefore(assignment.getIssueDate())) {
-            badRequest("Expiry must not be before the issue date");
-        }
-
         Integer employeeId = assignment.getEmployee().getEmployeeId();
         Integer certificateId = assignment.getCertificate().getCertificateId();
-
-        Integer employeeIds = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM employees WHERE employee_id = ?",
-                Integer.class,
-                employeeId
-        );
-
-        if (employeeIds == null || employeeIds == 0) {
-            badRequest("The specified employee does not exist");
-        }
-
-        Integer certificateCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM certificates WHERE certificate_id = ?",
-                Integer.class,
-                certificateId
-        );
-
-        if (certificateCount == null || certificateCount == 0) {
-            badRequest("The specified certificate does not exist");
-        }
 
         String sql = """
                 INSERT INTO employee_certificates
@@ -113,28 +68,21 @@ public class EmployeeCertificateRepository {
 
         GeneratedKeyHolder keyHolder = new GeneratedKeyHolder();
 
-        try {
-            jdbcTemplate.update(connection -> {
-                var statement = connection.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS
-                );
-
-                statement.setInt(1, employeeId);
-                statement.setInt(2, certificateId);
-                statement.setObject(3, assignment.getIssueDate());
-                statement.setObject(
-                        4, assignment.getExpiryDate(), java.sql.Types.DATE
-                );
-
-                return statement;
-            }, keyHolder);
-        } catch (DuplicateKeyException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "This certificate issuance is already recorded",
-                    exception
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
             );
-        }
+
+            statement.setInt(1, employeeId);
+            statement.setInt(2, certificateId);
+            statement.setObject(3, assignment.getIssueDate());
+            statement.setObject(
+                    4, assignment.getExpiryDate(), java.sql.Types.DATE
+            );
+
+            return statement;
+        }, keyHolder);
+
 
         Number id = keyHolder.getKey();
 
@@ -149,7 +97,23 @@ public class EmployeeCertificateRepository {
         );
     }
 
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    public List<EmployeeCertificate> findPage(int page, int size) {
+        return jdbcTemplate.query(SELECT + " ORDER BY ec.employee_certificate_id LIMIT ? OFFSET ?", mapper, size, (long) page * size);
     }
+
+    public long countAll() {
+        Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM employee_certificates", Long.class);
+        return count == null ? 0 : count;
+    }
+
+    public boolean employeeExists(Integer id) {
+        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM employees WHERE employee_id = ?", Integer.class, id);
+        return count != null && count > 0;
+    }
+
+    public boolean certificateExists(Integer id) {
+        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM certificates WHERE certificate_id = ?", Integer.class, id);
+        return count != null && count > 0;
+    }
+
 }

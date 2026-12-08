@@ -2,34 +2,31 @@ package pl.lotnisko.backend.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.dto.CreateTicketRequest;
-import pl.lotnisko.backend.model.Ticket;
+import pl.lotnisko.backend.dto.TicketResponse;
+import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.service.TicketService;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/tickets")
 public class TicketController {
+    private final TicketService service;
 
-    private final TicketService ticketService;
-
-    public TicketController(TicketService ticketService) {
-        this.ticketService = ticketService;
+    public TicketController(TicketService service) {
+        this.service = service;
     }
 
     @GetMapping
-    public List<Ticket> getAllTickets() {
-        return ticketService.findAll();
+    public PageResponse<TicketResponse> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.findAll(page, size);
     }
 
     @PostMapping
-    public ResponseEntity<Void> createTicket(
-            @Valid @RequestBody CreateTicketRequest request
-    ) {
-        ticketService.createTicket(request);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+    @ResponseStatus(HttpStatus.CREATED)
+    public TicketResponse createTicket(@Valid @RequestBody CreateTicketRequest request) {
+        return TicketResponse.from(service.createTicket(request));
     }
 }
