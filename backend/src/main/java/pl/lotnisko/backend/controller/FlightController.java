@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.dto.CreateFlightRequest;
 import pl.lotnisko.backend.dto.FlightResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.UpdateFlightGateRequest;
+import pl.lotnisko.backend.dto.UpdateFlightStatusRequest;
 import pl.lotnisko.backend.service.FlightService;
 
 import java.time.LocalDate;
@@ -35,5 +37,20 @@ public class FlightController {
     @ResponseStatus(HttpStatus.CREATED)
     public FlightResponse addFlight(@Valid @RequestBody CreateFlightRequest request) {
         return flightService.createFlight(request);
+    }
+
+    @GetMapping("/{id}")
+    public FlightResponse getFlightById(@PathVariable Integer id) {
+        return flightService.getFlightById(id);
+    }
+
+    @PatchMapping("/{id}/status")
+    public FlightResponse updateStatus(@PathVariable Integer id, @Valid @RequestBody UpdateFlightStatusRequest request) {
+        return flightService.updateStatus(id, request);
+    }
+
+    @PatchMapping("/{id}/gate")
+    public FlightResponse updateGate(@PathVariable Integer id, @Valid @RequestBody UpdateFlightGateRequest request) {
+        return flightService.updateGate(id, request);
     }
 }

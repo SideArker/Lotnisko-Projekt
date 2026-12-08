@@ -9,6 +9,7 @@ import pl.lotnisko.backend.model.Country;
 
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class AirlineRepository {
@@ -88,5 +89,19 @@ public class AirlineRepository {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM countries WHERE country_code = ?", Integer.class, countryCode);
         return count != null && count > 0;
+    }
+
+    public Optional<Airline> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE a.airline_id = ?", MAPPER, id).stream().findFirst();
+    }
+
+    public void update(Airline airline) {
+        jdbcTemplate.update("""
+                UPDATE airlines
+                SET iata_code = ?, icao_code = ?, name = ?, emergency_phone_number = ?, country_code = ?
+                WHERE airline_id = ?
+                """,
+                airline.getIataCode(), airline.getIcaoCode(), airline.getName(),
+                airline.getEmergencyPhoneNumber(), airline.getCountry().getCountryCode(), airline.getAirlineId());
     }
 }

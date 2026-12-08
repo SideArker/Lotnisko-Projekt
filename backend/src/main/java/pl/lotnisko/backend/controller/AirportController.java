@@ -33,4 +33,9 @@ public class AirportController {
     public AirportResponse getAirportById(@PathVariable Integer id) {
         return airportService.getAirportById(id);
     }
+
+    @PutMapping("/{id}")
+    public AirportResponse updateAirport(@PathVariable Integer id, @Valid @RequestBody CreateAirportRequest request) {
+        return airportService.updateAirport(id, request);
+    }
 }

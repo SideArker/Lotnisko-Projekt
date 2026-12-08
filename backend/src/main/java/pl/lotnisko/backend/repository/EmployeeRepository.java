@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class EmployeeRepository {
@@ -126,4 +127,48 @@ public class EmployeeRepository {
         return count != null && count > 0;
     }
 
+    public Optional<Employee> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE e.employee_id = ?", MAPPER, id).stream().findFirst();
+    }
+
+    public void update(Employee employee) {
+        Integer airlineId = employee.getAirline() == null ? null : employee.getAirline().getAirlineId();
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement("""
+                    UPDATE employees
+                    SET airline_id = ?, first_name = ?, last_name = ?, `position` = ?,
+                        phone_number = ?, email = ?, date_of_birth = ?, date_of_employment = ?
+                    WHERE employee_id = ?
+                    """);
+            if (airlineId == null) {
+                statement.setNull(1, Types.INTEGER);
+            } else {
+                statement.setInt(1, airlineId);
+            }
+            statement.setString(2, employee.getFirstName());
+            statement.setString(3, employee.getLastName());
+            statement.setString(4, employee.getPosition());
+            statement.setString(5, employee.getPhoneNumber());
+            statement.setString(6, employee.getEmail());
+            statement.setObject(7, employee.getDateOfBirth());
+            statement.setObject(8, employee.getDateOfEmployment());
+            statement.setInt(9, employee.getEmployeeId());
+            return statement;
+        });
+    }
+
+    /** Active flight duties (not ground staff) that require the employee to belong to the aircraft airline. */
+    public long countActiveAirlineDuties(Integer employeeId) {
+        Long count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM flight_crew
+                WHERE employee_id = ? AND role <> 'ground_staff' AND status IN ('assigned', 'confirmed')
+                """, Long.class, employeeId);
+        return count == null ? 0 : count;
+    }
+
+    public boolean lockById(Integer id) {
+        return !jdbcTemplate.query(
+                "SELECT employee_id FROM employees WHERE employee_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("employee_id"), id).isEmpty();
+    }
 }

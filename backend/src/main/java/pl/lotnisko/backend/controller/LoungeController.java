@@ -28,4 +28,14 @@ public class LoungeController {
     public Lounge create(@Valid @RequestBody CreateLoungeRequest request) {
         return service.create(request);
     }
+
+    @GetMapping("/{id}")
+    public Lounge getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public Lounge update(@PathVariable Integer id, @Valid @RequestBody CreateLoungeRequest request) {
+        return service.update(id, request);
+    }
 }

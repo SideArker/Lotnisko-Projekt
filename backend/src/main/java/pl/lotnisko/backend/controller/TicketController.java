@@ -8,6 +8,8 @@ import pl.lotnisko.backend.dto.TicketResponse;
 import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.service.TicketService;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/tickets")
 public class TicketController {
@@ -28,5 +30,15 @@ public class TicketController {
     @ResponseStatus(HttpStatus.CREATED)
     public TicketResponse createTicket(@Valid @RequestBody CreateTicketRequest request) {
         return TicketResponse.from(service.createTicket(request));
+    }
+
+    @GetMapping("/{id}")
+    public TicketResponse getTicketById(@PathVariable UUID id) {
+        return service.getTicketById(id);
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public TicketResponse cancelTicket(@PathVariable UUID id) {
+        return service.cancelTicket(id);
     }
 }

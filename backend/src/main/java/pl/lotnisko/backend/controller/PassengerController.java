@@ -29,4 +29,14 @@ public class PassengerController {
     public PassengerResponse createPassenger(@Valid @RequestBody CreatePassengerRequest request) {
         return service.createPassenger(request);
     }
+
+    @GetMapping("/{id}")
+    public PassengerResponse getPassengerById(@PathVariable Integer id) {
+        return service.getPassengerById(id);
+    }
+
+    @PutMapping("/{id}")
+    public PassengerResponse updatePassenger(@PathVariable Integer id, @Valid @RequestBody CreatePassengerRequest request) {
+        return service.updatePassenger(id, request);
+    }
 }

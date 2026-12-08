@@ -8,15 +8,36 @@ import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.CreateFlightRequest;
 import pl.lotnisko.backend.dto.FlightResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.UpdateFlightGateRequest;
+import pl.lotnisko.backend.dto.UpdateFlightStatusRequest;
 import pl.lotnisko.backend.exception.ConflictException;
+import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.*;
 import pl.lotnisko.backend.repository.FlightRepository;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class FlightService {
+    private static final StatusTransitions STATUS_TRANSITIONS = new StatusTransitions("flight", Map.of(
+            "scheduled", Set.of("boarding", "delayed", "cancelled"),
+            "delayed", Set.of("scheduled", "boarding", "cancelled"),
+            "boarding", Set.of("departed", "delayed", "cancelled"),
+            "departed", Set.of("arrived", "diverted"),
+            "arrived", Set.of(),
+            "cancelled", Set.of(),
+            "diverted", Set.of()
+    ));
+    private static final Set<String> GATE_CHANGE_ALLOWED = Set.of("scheduled", "delayed", "boarding");
+    private static final Duration CLOCK_TOLERANCE = Duration.ofMinutes(5);
+
     private final FlightRepository flightRepository;
 
     public FlightService(FlightRepository flightRepository) {
@@ -87,6 +108,78 @@ public class FlightService {
         } catch (DuplicateKeyException exception) {
             throw new ConflictException("A flight with this number and departure time already exists", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public FlightResponse getFlightById(Integer id) {
+        return FlightResponse.from(flightRepository.findById(id).orElseThrow(() -> notFound(id)));
+    }
+
+    @Transactional
+    public FlightResponse updateStatus(Integer id, UpdateFlightStatusRequest request) {
+        Flight flight = flightRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        String next = request.status();
+        STATUS_TRANSITIONS.check(flight.getStatus(), next);
+        if (request.actualDepartureTime() != null && !"departed".equals(next)) {
+            badRequest("actualDepartureTime can only be set together with status departed");
+        }
+        if (request.actualArrivalTime() != null && !"arrived".equals(next)) {
+            badRequest("actualArrivalTime can only be set together with status arrived");
+        }
+
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        Instant actualDeparture = flight.getActualDepartureTime();
+        Instant actualArrival = flight.getActualArrivalTime();
+        if ("departed".equals(next)) {
+            actualDeparture = request.actualDepartureTime() == null
+                    ? now : request.actualDepartureTime().truncatedTo(ChronoUnit.MICROS);
+            rejectFutureTime(actualDeparture, now, "Actual departure");
+        }
+        if ("arrived".equals(next)) {
+            actualArrival = request.actualArrivalTime() == null
+                    ? now : request.actualArrivalTime().truncatedTo(ChronoUnit.MICROS);
+            rejectFutureTime(actualArrival, now, "Actual arrival");
+            if (actualDeparture != null && actualArrival.isBefore(actualDeparture)) {
+                badRequest("Actual arrival must not be before actual departure");
+            }
+        }
+        flightRepository.updateStatus(id, next, actualDeparture, actualArrival);
+        return getFlightById(id);
+    }
+
+    @Transactional
+    public FlightResponse updateGate(Integer id, UpdateFlightGateRequest request) {
+        Flight flight = flightRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        if (!GATE_CHANGE_ALLOWED.contains(flight.getStatus())) {
+            throw new ConflictException("The gate cannot be changed for a flight with status " + flight.getStatus());
+        }
+        Integer gateId = request.gateId();
+        Integer currentGateId = flight.getGate() == null ? null : flight.getGate().getGateId();
+        if (Objects.equals(gateId, currentGateId)) {
+            throw new ConflictException(gateId == null
+                    ? "The flight has no gate assigned"
+                    : "The flight is already assigned to this gate");
+        }
+        if (gateId != null) {
+            String gateStatus = flightRepository.lockGateStatus(gateId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "The specified object does not exist: gate"));
+            if (!"open".equals(gateStatus)) {
+                throw new ConflictException("The gate is not open (status: " + gateStatus + ")");
+            }
+        }
+        flightRepository.updateGate(id, gateId);
+        return getFlightById(id);
+    }
+
+    private static void rejectFutureTime(Instant time, Instant now, String label) {
+        if (time.isAfter(now.plus(CLOCK_TOLERANCE))) {
+            badRequest(label + " cannot be in the future");
+        }
+    }
+
+    private static ResourceNotFoundException notFound(Integer id) {
+        return new ResourceNotFoundException("Flight not found: " + id);
     }
 
     private static String normalizeAirportCode(String code, String parameterName) {

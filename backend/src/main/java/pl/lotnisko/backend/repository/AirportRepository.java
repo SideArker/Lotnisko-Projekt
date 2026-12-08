@@ -102,4 +102,14 @@ public class AirportRepository {
                 id.intValue()
         );
     }
+
+    public void update(Airport airport) {
+        jdbcTemplate.update("""
+                UPDATE airports
+                SET iata_code = ?, icao_code = ?, name = ?, city = ?, country_code = ?
+                WHERE airport_id = ?
+                """,
+                airport.getIataCode(), airport.getIcaoCode(), airport.getName(), airport.getCity(),
+                airport.getCountry().getCountryCode(), airport.getAirportId());
+    }
 }

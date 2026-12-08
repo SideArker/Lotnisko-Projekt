@@ -10,6 +10,7 @@ import pl.lotnisko.backend.model.Passenger;
 
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class LoyaltyProgramRepository {
@@ -107,4 +108,14 @@ public class LoyaltyProgramRepository {
         return count != null && count > 0;
     }
 
+    public Optional<LoyaltyProgram> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE lp.loyalty_id = ?", mapper, id).stream().findFirst();
+    }
+
+    /** Adds points atomically. Returns false when the card does not exist or the balance would drop below 0. */
+    public boolean addPoints(Integer id, int points) {
+        return jdbcTemplate.update(
+                "UPDATE loyalty_program SET points = points + ? WHERE loyalty_id = ? AND points + ? >= 0",
+                points, id, points) > 0;
+    }
 }

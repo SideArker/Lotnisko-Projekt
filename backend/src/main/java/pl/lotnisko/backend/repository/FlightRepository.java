@@ -146,6 +146,44 @@ public class FlightRepository {
         return exists("SELECT COUNT(*) FROM gates WHERE gate_id = ?", id);
     }
 
+    public void updateStatus(Integer flightId, String status, Instant actualDepartureTime, Instant actualArrivalTime) {
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement("""
+                    UPDATE flights
+                    SET status = ?, actual_departure_time = ?, actual_arrival_time = ?
+                    WHERE flight_id = ?
+                    """);
+            statement.setString(1, status);
+            setInstant(statement, 2, actualDepartureTime);
+            setInstant(statement, 3, actualArrivalTime);
+            statement.setInt(4, flightId);
+            return statement;
+        });
+    }
+
+    public void updateGate(Integer flightId, Integer gateId) {
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE flights SET gate_id = ? WHERE flight_id = ?");
+            if (gateId == null) {
+                statement.setNull(1, Types.INTEGER);
+            } else {
+                statement.setInt(1, gateId);
+            }
+            statement.setInt(2, flightId);
+            return statement;
+        });
+    }
+
+    /** Locks the gate row and returns its status, or empty when the gate does not exist. */
+    public Optional<String> lockGateStatus(Integer gateId) {
+        return jdbcTemplate.query(
+                "SELECT status FROM gates WHERE gate_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getString("status"),
+                gateId
+        ).stream().findFirst();
+    }
+
     private boolean exists(String sql, Integer id) {
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, id);
         return count != null && count > 0;

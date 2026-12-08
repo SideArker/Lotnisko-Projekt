@@ -9,6 +9,7 @@ import pl.lotnisko.backend.model.Terminal;
 
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class GateRepository {
@@ -82,5 +83,29 @@ public class GateRepository {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?", Integer.class, terminalId);
         return count != null && count > 0;
+    }
+
+    public Optional<Gate> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE g.gate_id = ?", mapper, id).stream().findFirst();
+    }
+
+    public boolean lockById(Integer id) {
+        return !jdbcTemplate.query(
+                "SELECT gate_id FROM gates WHERE gate_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("gate_id"), id).isEmpty();
+    }
+
+    public void update(Integer id, Integer terminalId, String name) {
+        jdbcTemplate.update("UPDATE gates SET terminal_id = ?, name = ? WHERE gate_id = ?", terminalId, name, id);
+    }
+
+    public void updateStatus(Integer id, String status) {
+        jdbcTemplate.update("UPDATE gates SET status = ? WHERE gate_id = ?", status, id);
+    }
+
+    public long countBoardingFlights(Integer gateId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flights WHERE gate_id = ? AND status = 'boarding'", Long.class, gateId);
+        return count == null ? 0 : count;
     }
 }

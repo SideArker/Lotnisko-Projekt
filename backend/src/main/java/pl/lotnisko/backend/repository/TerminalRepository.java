@@ -1,6 +1,7 @@
 package pl.lotnisko.backend.repository;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -9,6 +10,7 @@ import pl.lotnisko.backend.model.Terminal;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class TerminalRepository {
@@ -19,20 +21,32 @@ public class TerminalRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<Terminal> findAll() {
-        String sql = """
-                SELECT terminal_id, name, terminal_type, status
-                FROM terminals
-                """;
+    private static final String SELECT = """
+            SELECT terminal_id, name, terminal_type, status
+            FROM terminals
+            """;
 
-        return jdbcTemplate.query(sql, (resultSet, rowNumber) -> {
-            Terminal terminal = new Terminal();
-            terminal.setTerminalId(resultSet.getInt("terminal_id"));
-            terminal.setName(resultSet.getString("name"));
-            terminal.setTerminalType(resultSet.getString("terminal_type"));
-            terminal.setStatus(resultSet.getString("status"));
-            return terminal;
-        });
+    private static final RowMapper<Terminal> MAPPER = (resultSet, rowNumber) -> {
+        Terminal terminal = new Terminal();
+        terminal.setTerminalId(resultSet.getInt("terminal_id"));
+        terminal.setName(resultSet.getString("name"));
+        terminal.setTerminalType(resultSet.getString("terminal_type"));
+        terminal.setStatus(resultSet.getString("status"));
+        return terminal;
+    };
+
+    public List<Terminal> findAll() {
+        return jdbcTemplate.query(SELECT, MAPPER);
+    }
+
+    public Optional<Terminal> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE terminal_id = ?", MAPPER, id).stream().findFirst();
+    }
+
+    public void update(Terminal terminal) {
+        jdbcTemplate.update(
+                "UPDATE terminals SET name = ?, terminal_type = ?, status = ? WHERE terminal_id = ?",
+                terminal.getName(), terminal.getTerminalType(), terminal.getStatus(), terminal.getTerminalId());
     }
 
     public Terminal save(Terminal terminal) {

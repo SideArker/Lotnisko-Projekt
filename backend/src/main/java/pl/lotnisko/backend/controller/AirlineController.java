@@ -28,4 +28,14 @@ public class AirlineController {
     public Airline create(@Valid @RequestBody CreateAirlineRequest request) {
         return service.create(request);
     }
+
+    @GetMapping("/{id}")
+    public Airline getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public Airline update(@PathVariable Integer id, @Valid @RequestBody CreateAirlineRequest request) {
+        return service.update(id, request);
+    }
 }

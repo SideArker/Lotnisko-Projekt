@@ -97,4 +97,15 @@ public class PassengerRepository {
         Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM passengers", Long.class);
         return count == null ? 0 : count;
     }
+
+    public void update(Passenger passenger) {
+        jdbcTemplate.update("""
+                UPDATE passengers
+                SET first_name = ?, last_name = ?, phone_number = ?, email = ?, citizenship_country_code = ?
+                WHERE passenger_id = ?
+                """,
+                passenger.getFirstName(), passenger.getLastName(), passenger.getPhoneNumber(),
+                passenger.getEmail(), passenger.getCitizenshipCountry().getCountryCode(),
+                passenger.getPassengerId());
+    }
 }

@@ -6,16 +6,28 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.dao.DuplicateKeyException;
 import pl.lotnisko.backend.exception.ConflictException;
+import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.dto.CreateBaggageRequest;
 import pl.lotnisko.backend.dto.BaggageResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.UpdateStatusRequest;
 import pl.lotnisko.backend.model.Baggage;
 import pl.lotnisko.backend.model.Ticket;
 import pl.lotnisko.backend.repository.BaggageRepository;
 import java.math.RoundingMode;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class BaggageService {
+    private static final StatusTransitions STATUS_TRANSITIONS = new StatusTransitions("baggage", Map.of(
+            "registered", Set.of("loaded", "lost"),
+            "loaded", Set.of("registered", "in_transit", "lost"),
+            "in_transit", Set.of("arrived", "lost"),
+            "arrived", Set.of(),
+            "lost", Set.of("arrived")
+    ));
+
     private final BaggageRepository repository;
 
     public BaggageService(BaggageRepository repository) {
@@ -52,6 +64,26 @@ public class BaggageService {
         } catch (DuplicateKeyException exception) {
             throw new ConflictException("This baggage tag number is already in use", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public BaggageResponse getById(Integer id) {
+        return BaggageResponse.from(repository.findById(id).orElseThrow(() -> notFound(id)));
+    }
+
+    @Transactional
+    public BaggageResponse updateStatus(Integer id, UpdateStatusRequest request) {
+        if (!repository.lockById(id)) {
+            throw notFound(id);
+        }
+        Baggage baggage = repository.findById(id).orElseThrow(() -> notFound(id));
+        STATUS_TRANSITIONS.check(baggage.getStatus(), request.status());
+        repository.updateStatus(id, request.status());
+        return getById(id);
+    }
+
+    private static ResourceNotFoundException notFound(Integer id) {
+        return new ResourceNotFoundException("Baggage not found: " + id);
     }
 
     private static void badRequest(String message) {

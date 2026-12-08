@@ -8,6 +8,7 @@ import pl.lotnisko.backend.model.Aircraft;
 
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class AircraftRepository {
@@ -84,5 +85,44 @@ public class AircraftRepository {
     public long countAll() {
         Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM aircraft", Long.class);
         return count == null ? 0 : count;
+    }
+
+    public Optional<Aircraft> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE s.aircraft_id = ?", mapper, id).stream().findFirst();
+    }
+
+    public boolean lockById(Integer id) {
+        return !jdbcTemplate.query(
+                "SELECT aircraft_id FROM aircraft WHERE aircraft_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("aircraft_id"), id).isEmpty();
+    }
+
+    public void update(Aircraft aircraft) {
+        jdbcTemplate.update(
+                "UPDATE aircraft SET airline_id = ?, model = ?, registration = ?, seats = ? WHERE aircraft_id = ?",
+                aircraft.getAirline().getAirlineId(), aircraft.getModel(), aircraft.getRegistration(),
+                aircraft.getSeats(), aircraft.getAircraftId());
+    }
+
+    public boolean hasFlights(Integer aircraftId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flights WHERE aircraft_id = ?", Integer.class, aircraftId);
+        return count != null && count > 0;
+    }
+
+    /** Highest number of active tickets sold on a flight of this aircraft that has not departed yet. */
+    public int maxActiveTicketsOnUpcomingFlights(Integer aircraftId) {
+        Integer max = jdbcTemplate.queryForObject("""
+                SELECT COALESCE(MAX(ticket_count), 0) FROM (
+                    SELECT COUNT(*) AS ticket_count
+                    FROM tickets t
+                    JOIN flights f ON f.flight_id = t.flight_id
+                    WHERE f.aircraft_id = ?
+                      AND f.status IN ('scheduled', 'delayed', 'boarding')
+                      AND (t.status IS NULL OR t.status <> 'cancelled')
+                    GROUP BY t.flight_id
+                ) counts
+                """, Integer.class, aircraftId);
+        return max == null ? 0 : max;
     }
 }

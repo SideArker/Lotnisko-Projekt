@@ -10,6 +10,7 @@ import pl.lotnisko.backend.dto.CreateTicketRequest;
 import pl.lotnisko.backend.dto.TicketResponse;
 import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.exception.ConflictException;
+import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Flight;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.model.Ticket;
@@ -20,9 +21,13 @@ import pl.lotnisko.backend.repository.TicketRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class TicketService {
+    /** Flight statuses after which a ticket can no longer be cancelled. */
+    private static final Set<String> NO_CANCEL_FLIGHT_STATUSES = Set.of("boarding", "departed", "arrived", "diverted");
 
     private final TicketRepository ticketRepository;
     private final FlightRepository flightRepository;
@@ -109,5 +114,39 @@ public class TicketService {
         } catch (DuplicateKeyException exception) {
             throw new ConflictException("This seat or passenger is already assigned to the flight", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public TicketResponse getTicketById(UUID id) {
+        return TicketResponse.from(findTicket(id));
+    }
+
+    /** Sets the ticket status to cancelled. The seat becomes available again (see migration V4). */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TicketResponse cancelTicket(UUID id) {
+        Ticket ticket = findTicket(id);
+        // Same lock order as createTicket: flight first, then ticket.
+        Flight flight = flightRepository.findByIdForUpdate(ticket.getFlight().getFlightId())
+                .orElseThrow(() -> notFound(id));
+        if (!ticketRepository.lockById(id)) {
+            throw notFound(id);
+        }
+        ticket = findTicket(id);
+        if ("cancelled".equals(ticket.getStatus())) {
+            throw new ConflictException("The ticket is already cancelled");
+        }
+        if (NO_CANCEL_FLIGHT_STATUSES.contains(flight.getStatus())) {
+            throw new ConflictException("The ticket cannot be cancelled when the flight status is " + flight.getStatus());
+        }
+        ticketRepository.updateStatus(id, "cancelled");
+        return TicketResponse.from(findTicket(id));
+    }
+
+    private Ticket findTicket(UUID id) {
+        return ticketRepository.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static ResourceNotFoundException notFound(UUID id) {
+        return new ResourceNotFoundException("Ticket not found: " + id);
     }
 }

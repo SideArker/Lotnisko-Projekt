@@ -29,4 +29,14 @@ public class AircraftController {
     public AircraftResponse create(@Valid @RequestBody CreateAircraftRequest request) {
         return service.create(request);
     }
+
+    @GetMapping("/{id}")
+    public AircraftResponse getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public AircraftResponse update(@PathVariable Integer id, @Valid @RequestBody CreateAircraftRequest request) {
+        return service.update(id, request);
+    }
 }

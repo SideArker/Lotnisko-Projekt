@@ -10,6 +10,7 @@ import pl.lotnisko.backend.model.Terminal;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class LoungeRepository {
@@ -87,5 +88,34 @@ public class LoungeRepository {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM terminals WHERE terminal_id = ?", Integer.class, terminalId);
         return count != null && count > 0;
+    }
+
+    public Optional<Lounge> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE l.lounge_id = ?", mapper, id).stream().findFirst();
+    }
+
+    /** Same lock as LoungeVisitRepository.lockLounge, so capacity checks do not race. */
+    public boolean lockById(Integer id) {
+        return !jdbcTemplate.query(
+                "SELECT lounge_id FROM lounges WHERE lounge_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("lounge_id"), id).isEmpty();
+    }
+
+    public void update(Lounge lounge) {
+        jdbcTemplate.update(connection -> {
+            var statement = connection.prepareStatement(
+                    "UPDATE lounges SET terminal_id = ?, name = ?, capacity = ? WHERE lounge_id = ?");
+            statement.setInt(1, lounge.getTerminal().getTerminalId());
+            statement.setString(2, lounge.getName());
+            statement.setObject(3, lounge.getCapacity(), Types.INTEGER);
+            statement.setInt(4, lounge.getLoungeId());
+            return statement;
+        });
+    }
+
+    public long countOpenVisits(Integer loungeId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM lounge_visits WHERE lounge_id = ? AND exit_time IS NULL", Long.class, loungeId);
+        return count == null ? 0 : count;
     }
 }

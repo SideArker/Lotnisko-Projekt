@@ -50,6 +50,19 @@ public class TicketRepository {
         ).stream().findFirst();
     }
 
+    /** Locks the ticket row; returns false when the ticket does not exist. */
+    public boolean lockById(UUID id) {
+        return !jdbcTemplate.query(
+                "SELECT ticket_id FROM tickets WHERE ticket_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getString("ticket_id"),
+                id.toString()
+        ).isEmpty();
+    }
+
+    public void updateStatus(UUID id, String status) {
+        jdbcTemplate.update("UPDATE tickets SET status = ? WHERE ticket_id = ?", status, id.toString());
+    }
+
     public boolean existsByFlightIdAndSeatNumber(
             Integer flightId, String seatNumber
     ) {
@@ -57,6 +70,7 @@ public class TicketRepository {
                 """
                 SELECT COUNT(*) FROM tickets
                 WHERE flight_id = ? AND seat_number = ?
+                  AND (status IS NULL OR status <> 'cancelled')
                 """,
                 flightId,
                 seatNumber
@@ -70,6 +84,7 @@ public class TicketRepository {
                 """
                 SELECT COUNT(*) FROM tickets
                 WHERE flight_id = ? AND passenger_id = ?
+                  AND (status IS NULL OR status <> 'cancelled')
                 """,
                 flightId,
                 passengerId

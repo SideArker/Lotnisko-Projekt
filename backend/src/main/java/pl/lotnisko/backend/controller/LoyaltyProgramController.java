@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.dto.CreateLoyaltyProgramRequest;
 import pl.lotnisko.backend.dto.LoyaltyProgramResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.AddLoyaltyPointsRequest;
 import pl.lotnisko.backend.service.LoyaltyProgramService;
 
 @RestController
@@ -28,5 +29,15 @@ public class LoyaltyProgramController {
     @ResponseStatus(HttpStatus.CREATED)
     public LoyaltyProgramResponse create(@Valid @RequestBody CreateLoyaltyProgramRequest request) {
         return service.create(request);
+    }
+
+    @GetMapping("/{id}")
+    public LoyaltyProgramResponse getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PatchMapping("/{id}/points")
+    public LoyaltyProgramResponse addPoints(@PathVariable Integer id, @Valid @RequestBody AddLoyaltyPointsRequest request) {
+        return service.addPoints(id, request);
     }
 }

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import pl.lotnisko.backend.dto.CreateFlightCrewRequest;
 import pl.lotnisko.backend.dto.FlightCrewResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.UpdateStatusRequest;
 import pl.lotnisko.backend.service.FlightCrewService;
 
 @RestController
@@ -28,5 +29,15 @@ public class FlightCrewController {
     @ResponseStatus(HttpStatus.CREATED)
     public FlightCrewResponse create(@Valid @RequestBody CreateFlightCrewRequest request) {
         return service.create(request);
+    }
+
+    @GetMapping("/{id}")
+    public FlightCrewResponse getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PatchMapping("/{id}/status")
+    public FlightCrewResponse updateStatus(@PathVariable Integer id, @Valid @RequestBody UpdateStatusRequest request) {
+        return service.updateStatus(id, request);
     }
 }

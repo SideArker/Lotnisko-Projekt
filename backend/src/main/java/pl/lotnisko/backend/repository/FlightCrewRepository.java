@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class FlightCrewRepository {
@@ -183,5 +184,19 @@ public class FlightCrewRepository {
                 LocalDateTime.ofInstant(dutyEnd, ZoneOffset.UTC),
                 LocalDateTime.ofInstant(dutyStart, ZoneOffset.UTC));
         return count != null && count > 0;
+    }
+
+    public Optional<FlightCrew> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE fc.flight_crew_id = ?", mapper, id).stream().findFirst();
+    }
+
+    public boolean lockById(Integer id) {
+        return !jdbcTemplate.query(
+                "SELECT flight_crew_id FROM flight_crew WHERE flight_crew_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("flight_crew_id"), id).isEmpty();
+    }
+
+    public void updateStatus(Integer id, String status) {
+        jdbcTemplate.update("UPDATE flight_crew SET status = ? WHERE flight_crew_id = ?", status, id);
     }
 }

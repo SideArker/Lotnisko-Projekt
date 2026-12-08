@@ -9,6 +9,7 @@ import pl.lotnisko.backend.dto.CreatePassengerRequest;
 import pl.lotnisko.backend.dto.PassengerResponse;
 import pl.lotnisko.backend.dto.PageResponse;
 import pl.lotnisko.backend.exception.ConflictException;
+import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Country;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.repository.CountryRepository;
@@ -46,5 +47,33 @@ public class PassengerService {
         } catch (DuplicateKeyException exception) {
             throw new ConflictException("This email address is already in use", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public PassengerResponse getPassengerById(Integer id) {
+        return PassengerResponse.from(findPassenger(id));
+    }
+
+    @Transactional
+    public PassengerResponse updatePassenger(Integer id, CreatePassengerRequest request) {
+        Passenger passenger = findPassenger(id);
+        Country country = countryRepository.findById(request.getCountryCode())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified country does not exist"));
+        passenger.setCitizenshipCountry(country);
+        passenger.setEmail(request.getEmail());
+        passenger.setFirstName(request.getFirstName());
+        passenger.setLastName(request.getLastName());
+        passenger.setPhoneNumber(request.getPhoneNumber());
+        try {
+            passengerRepository.update(passenger);
+        } catch (DuplicateKeyException exception) {
+            throw new ConflictException("This email address is already in use", exception);
+        }
+        return PassengerResponse.from(findPassenger(id));
+    }
+
+    private Passenger findPassenger(Integer id) {
+        return passengerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Passenger not found: " + id));
     }
 }

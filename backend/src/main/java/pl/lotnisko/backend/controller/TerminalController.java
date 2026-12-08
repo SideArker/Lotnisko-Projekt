@@ -28,4 +28,14 @@ public class TerminalController {
     public Terminal create(@Valid @RequestBody CreateTerminalRequest request) {
         return service.create(request);
     }
+
+    @GetMapping("/{id}")
+    public Terminal getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public Terminal update(@PathVariable Integer id, @Valid @RequestBody CreateTerminalRequest request) {
+        return service.update(id, request);
+    }
 }

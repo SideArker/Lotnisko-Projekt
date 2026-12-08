@@ -54,6 +54,28 @@ public class AirportService {
         }
     }
 
+    @Transactional
+    public AirportResponse updateAirport(Integer id, CreateAirportRequest request) {
+        airportRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Airport not found: " + id));
+        Country country = countryRepository.findById(request.getCountryCode())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The specified country does not exist"));
+        Airport airport = new Airport();
+        airport.setAirportId(id);
+        airport.setName(request.getName());
+        airport.setCity(request.getCity());
+        airport.setCountry(country);
+        airport.setIataCode(request.getIataCode());
+        airport.setIcaoCode(request.getIcaoCode());
+        try {
+            airportRepository.update(airport);
+        } catch (DuplicateKeyException exception) {
+            throw new ConflictException("Airport with IATA code " + airport.getIataCode()
+                    + " or ICAO code " + airport.getIcaoCode() + " already exists", exception);
+        }
+        return getAirportById(id);
+    }
+
     private AirportResponse toResponse(Airport airport) {
         AirportResponse response = new AirportResponse();
         response.setAirportId(airport.getAirportId());

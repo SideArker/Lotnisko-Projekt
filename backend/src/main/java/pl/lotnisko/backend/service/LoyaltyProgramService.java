@@ -6,9 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.dao.DuplicateKeyException;
 import pl.lotnisko.backend.exception.ConflictException;
+import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.dto.CreateLoyaltyProgramRequest;
 import pl.lotnisko.backend.dto.LoyaltyProgramResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.AddLoyaltyPointsRequest;
 import pl.lotnisko.backend.model.LoyaltyProgram;
 import pl.lotnisko.backend.model.Passenger;
 import pl.lotnisko.backend.repository.LoyaltyProgramRepository;
@@ -46,6 +48,27 @@ public class LoyaltyProgramService {
         } catch (DuplicateKeyException exception) {
             throw new ConflictException("The passenger already has a card or the card number is already in use", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public LoyaltyProgramResponse getById(Integer id) {
+        return LoyaltyProgramResponse.from(repository.findById(id).orElseThrow(() -> notFound(id)));
+    }
+
+    @Transactional
+    public LoyaltyProgramResponse addPoints(Integer id, AddLoyaltyPointsRequest request) {
+        if (request.points() == 0) {
+            badRequest("Points must not be 0");
+        }
+        if (!repository.addPoints(id, request.points())) {
+            repository.findById(id).orElseThrow(() -> notFound(id));
+            throw new ConflictException("Not enough points on the card");
+        }
+        return getById(id);
+    }
+
+    private static ResourceNotFoundException notFound(Integer id) {
+        return new ResourceNotFoundException("Loyalty card not found: " + id);
     }
 
     private static void badRequest(String message) {

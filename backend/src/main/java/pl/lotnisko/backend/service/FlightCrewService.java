@@ -9,14 +9,28 @@ import org.springframework.web.server.ResponseStatusException;
 import pl.lotnisko.backend.dto.CreateFlightCrewRequest;
 import pl.lotnisko.backend.dto.FlightCrewResponse;
 import pl.lotnisko.backend.dto.PageResponse;
+import pl.lotnisko.backend.dto.UpdateStatusRequest;
 import pl.lotnisko.backend.exception.ConflictException;
+import pl.lotnisko.backend.exception.ResourceNotFoundException;
 import pl.lotnisko.backend.model.Employee;
 import pl.lotnisko.backend.model.Flight;
 import pl.lotnisko.backend.model.FlightCrew;
 import pl.lotnisko.backend.repository.FlightCrewRepository;
 
+import java.util.Map;
+import java.util.Set;
+
 @Service
 public class FlightCrewService {
+    private static final StatusTransitions STATUS_TRANSITIONS = new StatusTransitions("crew assignment", Map.of(
+            "assigned", Set.of("confirmed", "cancelled"),
+            "confirmed", Set.of("completed", "cancelled"),
+            "completed", Set.of(),
+            "cancelled", Set.of()
+    ));
+    /** A duty can be marked completed only after the flight has finished. */
+    private static final Set<String> FINISHED_FLIGHT_STATUSES = Set.of("arrived", "diverted");
+
     private final FlightCrewRepository repository;
 
     public FlightCrewService(FlightCrewRepository repository) {
@@ -64,6 +78,31 @@ public class FlightCrewService {
         } catch (DuplicateKeyException exception) {
             throw new ConflictException("The employee is already assigned to this flight", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public FlightCrewResponse getById(Integer id) {
+        return FlightCrewResponse.from(repository.findById(id).orElseThrow(() -> notFound(id)));
+    }
+
+    @Transactional
+    public FlightCrewResponse updateStatus(Integer id, UpdateStatusRequest request) {
+        if (!repository.lockById(id)) {
+            throw notFound(id);
+        }
+        FlightCrew assignment = repository.findById(id).orElseThrow(() -> notFound(id));
+        STATUS_TRANSITIONS.check(assignment.getStatus(), request.status());
+        String flightStatus = assignment.getFlight().getStatus();
+        if ("completed".equals(request.status()) && !FINISHED_FLIGHT_STATUSES.contains(flightStatus)) {
+            throw new ConflictException("The duty can be completed only after the flight has arrived (flight status: "
+                    + flightStatus + ")");
+        }
+        repository.updateStatus(id, request.status());
+        return getById(id);
+    }
+
+    private static ResourceNotFoundException notFound(Integer id) {
+        return new ResourceNotFoundException("Crew assignment not found: " + id);
     }
 
     private static void badRequest(String message) {

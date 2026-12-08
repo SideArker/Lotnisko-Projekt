@@ -29,4 +29,14 @@ public class EmployeeController {
     public EmployeeResponse create(@Valid @RequestBody CreateEmployeeRequest request) {
         return service.create(request);
     }
+
+    @GetMapping("/{id}")
+    public EmployeeResponse getById(@PathVariable Integer id) {
+        return service.getById(id);
+    }
+
+    @PutMapping("/{id}")
+    public EmployeeResponse update(@PathVariable Integer id, @Valid @RequestBody CreateEmployeeRequest request) {
+        return service.update(id, request);
+    }
 }

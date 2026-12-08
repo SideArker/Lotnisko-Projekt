@@ -9,6 +9,7 @@ import pl.lotnisko.backend.model.*;
 import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;
+import java.util.Optional;
 
 @Repository
 public class BaggageRepository {
@@ -128,4 +129,17 @@ public class BaggageRepository {
         return count != null && count > 0;
     }
 
+    public Optional<Baggage> findById(Integer id) {
+        return jdbcTemplate.query(SELECT + " WHERE b.baggage_id = ?", mapper, id).stream().findFirst();
+    }
+
+    public boolean lockById(Integer id) {
+        return !jdbcTemplate.query(
+                "SELECT baggage_id FROM baggage WHERE baggage_id = ? FOR UPDATE",
+                (resultSet, rowNumber) -> resultSet.getInt("baggage_id"), id).isEmpty();
+    }
+
+    public void updateStatus(Integer id, String status) {
+        jdbcTemplate.update("UPDATE baggage SET status = ? WHERE baggage_id = ?", status, id);
+    }
 }
